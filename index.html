@@ -1,0 +1,1769 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title id="page-title">八字命盤五行十神與大運流時整合分析器</title>
+  <script src="https://cdn.jsdelivr.net/npm/lunar-javascript@1.6.13/lunar.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --bg: #f4f6fb;
+      --card: #ffffff;
+      --primary: #2563eb;
+      --primary-soft: #eff6ff;
+      --border: #e2e8f0;
+      --text: #1e293b;
+      --muted: #64748b;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang TC", "Microsoft JhengHei", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.55;
+    }
+    header {
+      background: linear-gradient(135deg, #1e3a8a, #2563eb);
+      color: #fff;
+      padding: 20px 16px 24px;
+      text-align: center;
+      position: relative;
+    }
+    .lang-bar {
+      max-width: 1120px;
+      margin: 0 auto 10px;
+      display: flex;
+      justify-content: flex-end;
+      gap: 6px;
+    }
+    .lang-btn {
+      padding: 5px 12px;
+      font-size: 0.82rem;
+      border-radius: 6px;
+      border: 1px solid rgba(255,255,255,0.45);
+      background: rgba(255,255,255,0.12);
+      color: #fff;
+      cursor: pointer;
+    }
+    .lang-btn.active {
+      background: #fff;
+      color: #1e3a8a;
+      border-color: #fff;
+    }
+    header h1 { margin: 0 0 6px; font-size: 1.5rem; }
+    header p { margin: 0; opacity: 0.92; font-size: 0.92rem; }
+    .container { max-width: 1120px; margin: 22px auto 48px; padding: 0 16px; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 20px;
+      margin-bottom: 20px;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+    }
+    .card h2 {
+      margin: 0 0 14px;
+      font-size: 1.15rem;
+      border-left: 4px solid var(--primary);
+      padding-left: 10px;
+    }
+    .card h3 { margin: 0 0 12px; font-size: 1.03rem; color: #0f172a; }
+    .controls { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; }
+    .field { display: flex; flex-direction: column; gap: 6px; min-width: 175px; }
+    label { font-size: 0.88rem; font-weight: 600; color: var(--muted); }
+    input, select, button {
+      padding: 10px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      font-size: 0.95rem;
+      font-family: inherit;
+    }
+    button {
+      background: var(--primary);
+      color: #fff;
+      border: none;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+    button:hover { background: #1d4ed8; }
+    button.secondary { background: #e2e8f0; color: var(--text); }
+    button.secondary.active { background: var(--primary); color: #fff; }
+    button.mini-btn { padding: 6px 10px; font-size: 0.82rem; }
+    .sect-note {
+      margin-top: 12px;
+      padding: 10px 14px;
+      border-radius: 8px;
+      background: var(--primary-soft);
+      border: 1px solid #bfdbfe;
+      font-size: 0.9rem;
+      color: #1e3a8a;
+    }
+    .sect-alert {
+      margin-top: 8px;
+      padding: 8px 12px;
+      border-radius: 8px;
+      background: #fffbeb;
+      border: 1px solid #fde68a;
+      color: #92400e;
+      font-size: 0.88rem;
+      font-weight: 600;
+    }
+    .pillars-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+    .pillars-grid.five-cols { grid-template-columns: repeat(5, 1fr); }
+    .pillar {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 10px;
+      text-align: center;
+      background: #f8fafc;
+    }
+    .pillar.highlight-pillar { background: #f0f7ff; border-color: #93c5fd; }
+    .pillar .label { font-size: 0.84rem; color: var(--muted); margin-bottom: 4px; font-weight: 600; }
+    .pillar .gz { font-size: 1.65rem; font-weight: 800; letter-spacing: 3px; }
+    .pillar .sub { font-size: 0.82rem; color: var(--muted); margin-top: 4px; }
+    .pillar .shishen-badge {
+      display: inline-block;
+      margin-top: 6px;
+      padding: 2px 10px;
+      border-radius: 999px;
+      font-size: 0.79rem;
+      font-weight: 700;
+      background: #e0e7ff;
+      color: #3730a3;
+    }
+    @media (max-width: 920px) { .pillars-grid.five-cols { grid-template-columns: repeat(3, 1fr); } }
+    @media (max-width: 860px) { .pillars-grid { grid-template-columns: repeat(2, 1fr); } }
+    @media (max-width: 540px) { .pillars-grid.five-cols { grid-template-columns: repeat(2, 1fr); } }
+    .chart-toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; }
+    .sub-box {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px;
+      margin-top: 16px;
+      background: #fcfdff;
+    }
+    .wuxing-guide-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+      gap: 10px;
+      margin-top: 10px;
+    }
+    .wuxing-card {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      background: #f8fafc;
+      font-size: 0.86rem;
+    }
+    .wuxing-card-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+    .wuxing-card-title { font-weight: 800; font-size: 0.96rem; color: #0f172a; }
+    .wuxing-card p { margin: 4px 0; }
+    .events-list { margin: 0; padding-left: 18px; }
+    .events-list li {
+      margin-bottom: 12px;
+      padding-bottom: 10px;
+      border-bottom: 1px dashed var(--border);
+    }
+    .events-list li:last-child { border-bottom: none; margin-bottom: 0; padding-bottom: 0; }
+    .plain-desc { display: block; font-size: 0.88rem; color: #334155; margin-top: 4px; }
+    .effect-desc { display: block; font-size: 0.86rem; color: var(--muted); margin-top: 2px; }
+    .tag-ok { color: #059669; font-weight: 700; }
+    .tag-fail { color: #64748b; font-weight: 700; }
+    .tag-warn { color: #d97706; font-weight: 700; }
+    .level-pill {
+      padding: 2px 10px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    .level-strong { background: #fee2e2; color: #b91c1c; }
+    .level-mid { background: #dcfce7; color: #15803d; }
+    .level-weak { background: #e0f2fe; color: #0369a1; }
+    .dayun-summary {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      padding: 10px 14px;
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      margin-bottom: 14px;
+      font-size: 0.9rem;
+    }
+    .dayun-list {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(118px, 1fr));
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+    .dayun-card {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 8px;
+      text-align: center;
+      background: #f8fafc;
+      cursor: pointer;
+      transition: all 0.15s;
+      position: relative;
+    }
+    .dayun-card:hover { border-color: var(--primary); }
+    .dayun-card.active {
+      background: var(--primary-soft);
+      border: 2px solid var(--primary);
+      box-shadow: 0 2px 8px rgba(37, 99, 235, 0.14);
+    }
+    .dayun-card .current-pill {
+      display: inline-block;
+      font-size: 0.7rem;
+      font-weight: 700;
+      background: #10b981;
+      color: #fff;
+      padding: 1px 7px;
+      border-radius: 999px;
+      margin-bottom: 3px;
+    }
+    .dayun-card .dayun-step { font-size: 0.76rem; color: var(--muted); }
+    .dayun-card .dayun-gz { font-size: 1.3rem; font-weight: 800; margin: 2px 0; }
+    .dayun-card .dayun-age { font-size: 0.8rem; font-weight: 600; color: #334155; }
+    .dayun-card .dayun-year { font-size: 0.76rem; color: var(--muted); }
+    .dayun-card .dayun-el { font-size: 0.75rem; color: #2563eb; margin-top: 3px; font-weight: 600; }
+    .dayun-detail-banner {
+      padding: 12px 14px;
+      border-radius: 8px;
+      background: var(--primary-soft);
+      border: 1px solid #bfdbfe;
+      color: #1e3a8a;
+      font-weight: 700;
+      margin-top: 14px;
+      margin-bottom: 14px;
+      font-size: 0.93rem;
+      line-height: 1.65;
+    }
+    .fortune-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(235px, 1fr));
+      gap: 12px;
+      margin-top: 10px;
+    }
+    .fortune-card {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+      background: #f8fafc;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .fortune-card-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .fortune-title { font-weight: 800; font-size: 0.98rem; color: #0f172a; }
+    .fortune-stars { font-size: 1rem; letter-spacing: 1px; color: #f59e0b; white-space: nowrap; }
+    .fortune-stars .star-empty { color: #cbd5e1; }
+    .fortune-score-text { font-size: 0.82rem; font-weight: 700; color: #1e3a8a; }
+    .fortune-reason-note {
+      background: #eff6ff;
+      border: 1px solid #bfdbfe;
+      color: #1e3a8a;
+      border-radius: 8px;
+      padding: 7px 9px;
+      font-size: 0.81rem;
+      line-height: 1.5;
+    }
+    .fortune-card p { margin: 2px 0; font-size: 0.86rem; color: #334155; }
+    .calendar-picker-panel {
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+      margin-bottom: 14px;
+    }
+    .hourly-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+    .hourly-chip {
+      padding: 6px 12px;
+      font-size: 0.83rem;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: #f8fafc;
+      color: var(--text);
+      cursor: pointer;
+      font-weight: 600;
+      transition: all 0.15s;
+    }
+    .hourly-chip:hover { border-color: var(--primary); }
+    .hourly-chip.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+    .hourly-chip.warn-chip.active { background: #dc2626; color: #fff; border-color: #dc2626; }
+    .hourly-detail-card {
+      margin-top: 12px;
+      padding: 12px 14px;
+      border-radius: 8px;
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--primary);
+      font-size: 0.88rem;
+      line-height: 1.6;
+    }
+    .hourly-detail-card.warn-card { border-left-color: #dc2626; background: #fef2f2; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="lang-bar">
+      <button id="btn-lang-zh" class="lang-btn active" onclick="switchLanguage('zh')">繁體中文</button>
+      <button id="btn-lang-en" class="lang-btn" onclick="switchLanguage('en')">English</button>
+    </div>
+    <h1 id="header-main-title">八字命盤五行十神與大運流時整合分析器</h1>
+    <p id="header-sub-title">本命四柱 · 大運 · 流年 · 流月 · 流日 · 流時（九柱全盤疊加量化分析）</p>
+  </header>
+
+  <div class="container">
+    <!-- Section 1 -->
+    <div class="card">
+      <h2 id="sec1-title">1. 本命八字排盤（四柱＋十神）</h2>
+      <div class="controls">
+        <div class="field">
+          <label id="lbl-dt" for="dt-input">出生日期與時間（陽曆）</label>
+          <input id="dt-input" type="datetime-local" value="1988-12-25T16:15" />
+        </div>
+        <div class="field">
+          <label id="lbl-sect" for="sect-select">晚子時流派（23:00–23:59）</label>
+          <select id="sect-select">
+            <option id="opt-sect-2" value="2" selected>流派 2：日柱不換（同日）</option>
+            <option id="opt-sect-1" value="1">流派 1：日柱換隔日</option>
+          </select>
+        </div>
+        <button id="btn-analyze" onclick="runAnalysis()">計算與分析</button>
+      </div>
+      <div id="sect-explanation" class="sect-note"></div>
+      <div id="sect-alert" class="sect-alert" style="display:none;"></div>
+      <div id="pillars-view" class="pillars-grid" style="margin-top:16px;"></div>
+
+      <!-- 1.1 (Table removed) -->
+      <div class="sub-box">
+        <h3 id="sec1-1-title">1.1 本命五行能量分佈</h3>
+        <div>
+          <div class="chart-toolbar">
+            <button id="btn-wuxing-bar" class="secondary active" onclick="switchWuxingChart('bar')">長條圖</button>
+            <button id="btn-wuxing-radar" class="secondary" onclick="switchWuxingChart('radar')">雷達圖</button>
+          </div>
+          <div style="max-width: 680px; margin: 0 auto;">
+            <canvas id="wuxing-chart" height="190"></canvas>
+          </div>
+        </div>
+        <div class="chart-toolbar" style="margin-top:14px; justify-content: space-between;">
+          <div id="lbl-wx-guide" style="font-size:0.88rem; font-weight:700; color:#334155;">五行說明與強弱調候建議：</div>
+          <div style="display:flex; gap:6px; align-items:center;">
+            <span class="lbl-sort" style="font-size:0.84rem; color:var(--muted);">排序：</span>
+            <button id="btn-wx-sort-default" class="secondary mini-btn btn-sort-default active" onclick="switchWuxingGuideSort('default')">預設順序</button>
+            <button id="btn-wx-sort-desc" class="secondary mini-btn btn-sort-desc" onclick="switchWuxingGuideSort('desc')">分數高 → 低</button>
+            <button id="btn-wx-sort-asc" class="secondary mini-btn btn-sort-asc" onclick="switchWuxingGuideSort('asc')">分數低 → 高</button>
+          </div>
+        </div>
+        <div id="wuxing-guide-grid" class="wuxing-guide-grid"></div>
+      </div>
+
+      <!-- 1.2 -->
+      <div class="sub-box">
+        <h3 id="sec1-2-title">1.2 本命干支合化與刑沖會合破害明細</h3>
+        <ul id="events-list" class="events-list"></ul>
+      </div>
+    </div>
+
+    <!-- Section 2 -->
+    <div class="card">
+      <h2 id="sec2-title">2. 大運＋流年／流月／流日／流時 整合分析（九柱全盤疊加：本命四柱＋大運＋流年＋流月＋流日＋流時）</h2>
+      <div class="controls" style="margin-bottom: 14px;">
+        <div class="field" style="min-width: auto;">
+          <label id="lbl-gender">1）命主性別（決定大運順排／逆排）</label>
+          <div style="display:flex; gap:8px;">
+            <button id="btn-gender-male" class="secondary active" onclick="switchGender(1)">男命</button>
+            <button id="btn-gender-female" class="secondary" onclick="switchGender(0)">女命</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="dayun-summary" class="dayun-summary"></div>
+      <div style="font-size:0.88rem; font-weight:700; color:#334155; margin-bottom:8px;" id="lbl-step-dayun">2）點選大運（10年一步）：</div>
+      <div id="dayun-list" class="dayun-list"></div>
+
+      <div class="calendar-picker-panel">
+        <div style="font-size:0.92rem; font-weight:800; color:#0f172a; margin-bottom:10px;" id="lbl-step-calendar">3）流年 ／ 4）流月 ／ 5）流日 ／ 6）流時 選擇器：</div>
+        <div class="controls">
+          <div class="field">
+            <label id="lbl-target-date" for="target-date-input">流年・流月・流日（正常日曆選擇）</label>
+            <input id="target-date-input" type="date" value="2026-12-08" onchange="onCalendarOrHourChange()" />
+          </div>
+          <div class="field">
+            <label id="lbl-target-hour" for="target-hour-select">6）流時（12時辰選擇）</label>
+            <select id="target-hour-select" onchange="onCalendarOrHourChange()"></select>
+          </div>
+          <button id="btn-run-combined" onclick="runCombinedAnalysis()">立即更新整合分析</button>
+          <button id="btn-jump-now" class="secondary" onclick="jumpToNowCombined()">跳至現在（今日今時）</button>
+        </div>
+      </div>
+
+      <div id="combined-five-pillars" class="pillars-grid five-cols" style="margin-top:14px;"></div>
+      <div id="combined-detail-banner" class="dayun-detail-banner"></div>
+
+      <!-- 2.1 (Previously 2.5) -->
+      <div class="sub-box">
+        <h3 id="sec2-1-title" style="margin:0 0 6px;">2.1 九柱全盤運勢星級評估（滿分 5 顆星）</h3>
+        <div id="comb-fortune-subtitle" style="font-size:0.84rem; color:var(--muted); margin-bottom:10px;"></div>
+        <div id="comb-fortune-grid" class="fortune-grid"></div>
+      </div>
+
+      <!-- 2.2 (Previously 2.6) -->
+      <div class="sub-box">
+        <h3 id="sec2-2-title" style="margin:0 0 6px;">2.2 全日十二時辰運勢走勢圖（Bar Chart）</h3>
+        <div id="comb-hourly-subtitle" style="font-size:0.84rem; color:var(--muted); margin-bottom:10px;"></div>
+        <div id="hourly-metric-chips" class="hourly-tabs"></div>
+        <div style="position:relative; height:290px; width:100%;">
+          <canvas id="comb-hourly-chart"></canvas>
+        </div>
+        <div id="hourly-detail-box" class="hourly-detail-card"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const ELEMENTS = ['木', '火', '土', '金', '水'];
+    const SHISHEN_LIST = ['比肩', '劫財', '食神', '傷官', '偏財', '正財', '七殺', '正官', '偏印', '正印'];
+    const SCORE_CONFIG = {
+      stemBase: 10,
+      stemCombine: 15,
+      sanHui: 25,
+      sanHe: 20,
+      banHeSheng: 10,
+      banHeMu: 8,
+      gongHe: 5,
+      liuHe: 8,
+      anHe: 5
+    };
+    const WUXING_THRESHOLD = { weakMax: 15, strongMin: 35 };
+
+    const SHI_CHEN_OPTIONS = [
+      { hour: 0, zh: '早子時 (00:00–00:59)', en: 'Early Zi (00:00–00:59)' },
+      { hour: 2, zh: '丑時 (01:00–02:59)', en: 'Chou Hour (01:00–02:59)' },
+      { hour: 4, zh: '寅時 (03:00–04:59)', en: 'Yin Hour (03:00–04:59)' },
+      { hour: 6, zh: '卯時 (05:00–06:59)', en: 'Mao Hour (05:00–06:59)' },
+      { hour: 8, zh: '辰時 (07:00–08:59)', en: 'Chen Hour (07:00–08:59)' },
+      { hour: 10, zh: '巳時 (09:00–10:59)', en: 'Si Hour (09:00–10:59)' },
+      { hour: 12, zh: '午時 (11:00–12:59)', en: 'Wu Hour (11:00–12:59)' },
+      { hour: 14, zh: '未時 (13:00–14:59)', en: 'Wei Hour (13:00–14:59)' },
+      { hour: 16, zh: '申時 (15:00–16:59)', en: 'Shen Hour (15:00–16:59)' },
+      { hour: 18, zh: '酉時 (17:00–18:59)', en: 'You Hour (17:00–18:59)' },
+      { hour: 20, zh: '戌時 (19:00–20:59)', en: 'Xu Hour (19:00–20:59)' },
+      { hour: 22, zh: '亥時 (21:00–22:59)', en: 'Hai Hour (21:00–22:59)' },
+      { hour: 23, zh: '晚子時 (23:00–23:59)', en: 'Late Zi (23:00–23:59)' }
+    ];
+
+    const I18N = {
+      zh: {
+        pageTitle: '八字命盤五行十神與大運流時整合分析器',
+        headerSub: '本命四柱 · 大運 · 流年 · 流月 · 流日 · 流時（九柱全盤疊加量化分析）',
+        sec1: '1. 本命八字排盤（四柱＋十神）',
+        lblDt: '出生日期與時間（陽曆）',
+        lblSect: '晚子時流派（23:00–23:59）',
+        optSect2: '流派 2：日柱不換（同日）',
+        optSect1: '流派 1：日柱換隔日',
+        btnAnalyze: '計算與分析',
+        sectDesc2: '目前選擇【流派 2（晚子時日柱不換）】：23:00–23:59 仍沿用當天日柱，時柱起子時，這是目前現代排盤軟體最常見的預設方式。',
+        sectDesc1: '目前選擇【流派 1（晚子時日柱換隔日）】：23:00 一到即視為隔天子時，日柱會直接切換為下一天，並影響日主天干與十神對照。',
+        sectLateZiAlert: '偵測到您輸入的時間落在 23:00–23:59（晚子時），切換上方「晚子時流派」會直接影響日柱！',
+        sec1_1: '1.1 本命五行能量分佈',
+        barChart: '長條圖',
+        radarChart: '雷達圖',
+        wxGuide: '五行說明與強弱調候建議：',
+        sortLabel: '排序：',
+        sortDefault: '預設順序',
+        sortDesc: '分數高 → 低',
+        sortAsc: '分數低 → 高',
+        sec1_2: '1.2 本命干支合化與刑沖會合破害明細',
+        sec2: '2. 大運＋流年／流月／流日／流時 整合分析（九柱全盤疊加：本命四柱＋大運＋流年＋流月＋流日＋流時）',
+        lblGender: '1）命主性別（決定大運順排／逆排）',
+        male: '男命',
+        female: '女命',
+        lblStepDayun: '2）點選大運（10年一步）：',
+        lblStepCalendar: '3）流年 ／ 4）流月 ／ 5）流日 ／ 6）流時 選擇器：',
+        lblTargetDate: '流年・流月・流日（正常日曆選擇）',
+        lblTargetHour: '6）流時（12時辰選擇）',
+        btnRunCombined: '立即更新整合分析',
+        btnJumpNow: '跳至現在（今日今時）',
+        sec2_1: '2.1 九柱全盤運勢星級評估（滿分 5 顆星）',
+        sec2_2: '2.2 全日十二時辰運勢走勢圖（Bar Chart）',
+        hourlySub: '固定選定日期（流年、流月、流日），即時計算該日 12 個時辰（早子時至晚子時）的九柱疊加運勢星級（滿分 5.0 顆星）；點擊任一時辰柱狀圖可連動切換上方「6）流時」並檢視詳情：',
+        hourlyStarsUnit: '顆星',
+        fortuneSub: '綜合九柱五行平衡、十神能量與刑沖會合破害動態評估（滿分 5 顆星，支援 0.5 顆星半星顯示；是非運與花費指數代表干擾/支出強度）：',
+        fortuneOverall: '整體運勢',
+        fortuneLove: '愛情運勢',
+        fortuneCareer: '事業運勢',
+        fortuneWealth: '財運運勢',
+        fortuneBenefactor: '貴人運',
+        fortuneElder: '長輩運',
+        fortuneFriction: '是非運',
+        fortunePopularity: '人緣運',
+        fortunePeach: '桃花運',
+        fortuneDirectWealth: '正財運',
+        fortuneIndirectWealth: '偏財運',
+        fortuneSpending: '花費指數',
+        fortuneDecision: '決策運',
+        fortuneHealth: '健康運',
+        fortuneEmotion: '情緒運',
+        fortuneStudy: '學習運',
+        fortuneTravel: '出行運',
+        fortuneAction: '行動運',
+        starMaxLabel: stars => `${stars.toFixed(1)} / 5.0 顆星`,
+        fortuneSummaryPrefix: '運勢解讀：',
+        fortuneTipPrefix: '行動建議：',
+        dayMasterSelf: '日主（自己）',
+        noEvents: '目前盤面無特殊天干合化或地支刑沖會合破害。',
+        wxChartLabel: '五行總分',
+        plainPrefix: '白話解釋：',
+        effectPrefix: '實際影響：',
+        advicePrefix: '調和建議：',
+        strengthPrefix: '強弱判斷：',
+        wxAdvicePrefix: '調候建議：',
+        wxLevel: { weak: '偏弱（≤15分）', medium: '適中（16–34分）', strong: '偏旺（≥35分）' },
+        dyGenderLabel: '性別：',
+        dyDirLabel: '大運方向：',
+        forward: '順排',
+        backward: '逆排',
+        dyStartAgeLabel: '起運時間：',
+        dyStartAgeText: (age, yr) => `約 ${age} 歲起運（${yr} 年起）`,
+        dyHint: '提示：點擊大運卡片，或使用下方日曆與時辰選單，即可即時計算九柱疊加！',
+        currentLuckBadge: '當前大運',
+        dyStepPrefix: idx => `第 ${idx + 1} 步大運`,
+        dyAgeRange: (s, e) => `${s} ~ ${e} 歲`,
+        dyYearRange: (s, e) => `${s} - ${e}`,
+        againstDayMaster: ss => `對日主：${ss}`,
+        combinedBanner: (dyIdx, dyGz, sAge, eAge, y, m, d, hourLabel, yGz, mGz, dGz, hGz) =>
+          `目前九柱全盤疊加：本命四柱 ＋ 第 ${dyIdx + 1} 步大運【${dyGz}】（${sAge}–${eAge} 歲） ＋ 指定時間【${y}年${m}月${d}日 ${hourLabel}】（流年 ${yGz}、流月 ${mGz}、流日 ${dGz}、流時 ${hGz}）`,
+        elements: { '木': '木', '火': '火', '土': '土', '金': '金', '水': '水' },
+        pillarLabels: { '年柱': '年柱', '月柱': '月柱', '日柱': '日柱', '時柱': '時柱', '大運': '大運', '流年': '流年', '流月': '流月', '流日': '流日', '流時': '流時' },
+        shishenNames: { '比肩': '比肩', '劫財': '劫財', '食神': '食神', '傷官': '傷官', '偏財': '偏財', '正財': '正財', '七殺': '七殺', '正官': '正官', '偏印': '偏印', '正印': '正印' }
+      },
+      en: {
+        pageTitle: 'BaZi Five Elements, Ten Gods & Integrated Luck/Time Analyzer',
+        headerSub: 'Natal 4 Pillars · Da Yun · Annual Year · Month · Day · Hour (9-Pillar Overlay)',
+        sec1: '1. Natal BaZi Chart (Four Pillars & Ten Gods)',
+        lblDt: 'Birth Date & Time (Solar)',
+        lblSect: 'Late Zi Hour Rule (23:00–23:59)',
+        optSect2: 'School 2: Keep Same Day Pillar',
+        optSect1: 'School 1: Advance to Next Day Pillar',
+        btnAnalyze: 'Calculate & Analyze',
+        sectDesc2: 'Selected [School 2]: 23:00–23:59 keeps the current day pillar with Zi hour, the most common modern standard.',
+        sectDesc1: 'Selected [School 1]: At 23:00, the day pillar advances immediately to the next day, shifting the Day Master and Ten Gods.',
+        sectLateZiAlert: 'Birth time is in 23:00–23:59 (Late Zi Hour). Switching the school above directly changes the Day Pillar!',
+        sec1_1: '1.1 Natal Five Elements Distribution',
+        barChart: 'Bar Chart',
+        radarChart: 'Radar Chart',
+        wxGuide: 'Five Elements Guide & Strength Balance Tips:',
+        sortLabel: 'Sort:',
+        sortDefault: 'Default',
+        sortDesc: 'Score High → Low',
+        sortAsc: 'Score Low → High',
+        sec1_2: '1.2 Natal Stem Transformations & Branch Interactions',
+        sec2: '2. Integrated Da Yun + Year / Month / Day / Hour Overlay (9 Pillars Total)',
+        lblGender: '1) Gender (Determines Forward / Backward Luck Order)',
+        male: 'Male',
+        female: 'Female',
+        lblStepDayun: '2) Select 10-Year Luck Pillar (Da Yun):',
+        lblStepCalendar: '3) Year / 4) Month / 5) Day / 6) Hour Selector:',
+        lblTargetDate: 'Year · Month · Day (Calendar Picker)',
+        lblTargetHour: '6) Hour Pillar (12 Chinese Hours)',
+        btnRunCombined: 'Update Combined Analysis',
+        btnJumpNow: 'Jump to Now',
+        sec2_1: '2.1 9-Pillar Fortune Ratings (Out of 5 Stars)',
+        sec2_2: '2.2 Full-Day 12-Hour Fortune Bar Chart',
+        hourlySub: 'Computes 9-pillar fortune star ratings (out of 5.0 stars) across all 13 Chinese hour slots for the selected date. Click any bar to sync the Hour Pillar above and inspect details:',
+        hourlyStarsUnit: 'stars',
+        fortuneSub: 'Evaluated from 9-pillar Five Element balance, Ten God weights, and branch/stem interactions (out of 5.0 stars with 0.5-star increments; Friction & Spending reflect intensity):',
+        fortuneOverall: 'Overall Fortune',
+        fortuneLove: 'Love & Relationship Fortune',
+        fortuneCareer: 'Career Fortune',
+        fortuneWealth: 'Wealth Fortune',
+        fortuneBenefactor: 'Benefactor Luck (貴人運)',
+        fortuneElder: 'Elder Luck (長輩運)',
+        fortuneFriction: 'Friction / Gossip (是非運)',
+        fortunePopularity: 'Social Rapport (人緣運)',
+        fortunePeach: 'Romance & Charm (桃花運)',
+        fortuneDirectWealth: 'Direct Wealth (正財運)',
+        fortuneIndirectWealth: 'Indirect Wealth (偏財運)',
+        fortuneSpending: 'Spending Index (花費指數)',
+        fortuneDecision: 'Decision Luck (決策運)',
+        fortuneHealth: 'Health Fortune (健康運)',
+        fortuneEmotion: 'Emotional Fortune (情緒運)',
+        fortuneStudy: 'Study Fortune (學習運)',
+        fortuneTravel: 'Travel Fortune (出行運)',
+        fortuneAction: 'Action Momentum (行動運)',
+        starMaxLabel: stars => `${stars.toFixed(1)} / 5.0 Stars`,
+        fortuneSummaryPrefix: 'Outlook: ',
+        fortuneTipPrefix: 'Action Tip: ',
+        dayMasterSelf: 'Day Master (Self)',
+        noEvents: 'No special stem transformations or branch interactions detected.',
+        wxChartLabel: 'Element Score',
+        plainPrefix: 'Plain Meaning: ',
+        effectPrefix: 'Practical Impact: ',
+        advicePrefix: 'Balancing Tip: ',
+        strengthPrefix: 'Strength Status: ',
+        wxAdvicePrefix: 'Adjustment Tip: ',
+        wxLevel: { weak: 'Weak (≤15)', medium: 'Balanced (16–34)', strong: 'Strong (≥35)' },
+        dyGenderLabel: 'Gender: ',
+        dyDirLabel: 'Direction: ',
+        forward: 'Forward',
+        backward: 'Backward',
+        dyStartAgeLabel: 'Luck Start: ',
+        dyStartAgeText: (age, yr) => `Starts around age ${age} (Year ${yr})`,
+        dyHint: 'Tip: Pick a Luck Pillar or use the calendar & hour selector below!',
+        currentLuckBadge: 'Current Luck',
+        dyStepPrefix: idx => `Luck Pillar #${idx + 1}`,
+        dyAgeRange: (s, e) => `Age ${s}–${e}`,
+        dyYearRange: (s, e) => `${s}–${e}`,
+        againstDayMaster: ss => `vs Day Master: ${ss}`,
+        combinedBanner: (dyIdx, dyGz, sAge, eAge, y, m, d, hourLabel, yGz, mGz, dGz, hGz) =>
+          `9-Pillar Overlay Active: Natal 4 Pillars + Luck #${dyIdx + 1} [${dyGz}] (Age ${sAge}–${eAge}) + [${y}-${String(m).padStart(2,'0')}-${String(d).padStart(2,'0')} ${hourLabel}] (Year ${yGz}, Month ${mGz}, Day ${dGz}, Hour ${hGz})`,
+        elements: { '木': 'Wood (木)', '火': 'Fire (火)', '土': 'Earth (土)', '金': 'Metal (金)', '水': 'Water (水)' },
+        pillarLabels: { '年柱': 'Year Pillar', '月柱': 'Month Pillar', '日柱': 'Day Pillar', '時柱': 'Hour Pillar', '大運': 'Luck Pillar', '流年': 'Annual Year', '流月': 'Monthly', '流日': 'Daily', '流時': 'Hourly' },
+        shishenNames: { '比肩': 'Friend (比肩)', '劫財': 'Rob Wealth (劫財)', '食神': 'Eating God (食神)', '傷官': 'Hurting Officer (傷官)', '偏財': 'Indirect Wealth (偏財)', '正財': 'Direct Wealth (正財)', '七殺': 'Seven Killings (七殺)', '正官': 'Direct Officer (正官)', '偏印': 'Indirect Resource (偏印)', '正印': 'Direct Resource (正印)' }
+      }
+    };
+
+    const STEM_META = {
+      '甲': { el: '木', yinYang: '陽' }, '乙': { el: '木', yinYang: '陰' },
+      '丙': { el: '火', yinYang: '陽' }, '丁': { el: '火', yinYang: '陰' },
+      '戊': { el: '土', yinYang: '陽' }, '己': { el: '土', yinYang: '陰' },
+      '庚': { el: '金', yinYang: '陽' }, '辛': { el: '金', yinYang: '陰' },
+      '壬': { el: '水', yinYang: '陽' }, '癸': { el: '水', yinYang: '陰' }
+    };
+    const BRANCH_META = {
+      '子': { el: '水' }, '丑': { el: '土' }, '寅': { el: '木' }, '卯': { el: '木' },
+      '辰': { el: '土' }, '巳': { el: '火' }, '午': { el: '火' }, '未': { el: '土' },
+      '申': { el: '金' }, '酉': { el: '金' }, '戌': { el: '土' }, '亥': { el: '水' }
+    };
+    const BRANCH_HIDDEN = {
+      '子': [{ stem: '癸', score: 10 }],
+      '丑': [{ stem: '己', score: 6 }, { stem: '癸', score: 3 }, { stem: '辛', score: 1 }],
+      '寅': [{ stem: '甲', score: 6 }, { stem: '丙', score: 3 }, { stem: '戊', score: 1 }],
+      '卯': [{ stem: '乙', score: 10 }],
+      '辰': [{ stem: '戊', score: 6 }, { stem: '乙', score: 3 }, { stem: '癸', score: 1 }],
+      '巳': [{ stem: '丙', score: 6 }, { stem: '庚', score: 3 }, { stem: '戊', score: 1 }],
+      '午': [{ stem: '丁', score: 7 }, { stem: '己', score: 3 }],
+      '未': [{ stem: '己', score: 6 }, { stem: '丁', score: 3 }, { stem: '乙', score: 1 }],
+      '申': [{ stem: '庚', score: 6 }, { stem: '壬', score: 3 }, { stem: '戊', score: 1 }],
+      '酉': [{ stem: '辛', score: 10 }],
+      '戌': [{ stem: '戊', score: 6 }, { stem: '辛', score: 3 }, { stem: '丁', score: 1 }],
+      '亥': [{ stem: '壬', score: 7 }, { stem: '甲', score: 3 }]
+    };
+
+    const WUXING_INFO = {
+      '木': {
+        zh: { plain: '象徵生長、規劃、仁慈、學習與向上伸展的生命力。', effect: '木氣適中時有條理與上進心；過旺易固執急進，偏弱則較缺乏方向感或行動起步慢。', weakNote: '目前木氣偏弱，規劃與主動開展新局的推動力較少，宜主動設立小目標。', midNote: '目前木氣處於適中區間，規劃力與彈性發展較為協調。', strongNote: '目前木氣偏旺，主見與生長動能強，注意避免同時開太多戰線。' },
+        en: { plain: 'Symbolizes growth, planning, kindness, learning, and upward momentum.', effect: 'Balanced Wood gives vision and structure; excess can be rigid, while low Wood slows initiation.', weakNote: 'Wood is currently weak; set clear milestones to build steady momentum.', midNote: 'Wood is balanced; planning and adaptability work well together.', strongNote: 'Wood is strong; channel abundant drive into focused priorities.' }
+      },
+      '火': {
+        zh: { plain: '象徵熱情、表達、行動力、禮節與向外散發的光熱。', effect: '火氣適中時積極樂觀有感染力；過旺易急躁衝動，偏弱則容易動力不足或較被動。', weakNote: '目前火氣偏弱，熱情與向外曝光的力道較溫和，宜透過運動與主動溝通提振。', midNote: '目前火氣處於適中區間，行動節奏與表達熱度較為穩定。', strongNote: '目前火氣偏旺，行動力與情緒熱度高，記得留出冷靜與沉澱時間。' },
+        en: { plain: 'Symbolizes passion, expression, visibility, warmth, and outward action.', effect: 'Balanced Fire brings enthusiasm; excess causes haste, while low Fire lowers drive.', weakNote: 'Fire is weak; boost energy with regular exercise and proactive outreach.', midNote: 'Fire is balanced; action pace and expression are steady.', strongNote: 'Fire is strong; high drive benefits from deliberate cool-down breaks.' }
+      },
+      '土': {
+        zh: { plain: '象徵穩定、承載、信用、務實與整合資源的包容力。', effect: '土氣適中時踏實可靠；過旺易固執保守、思慮過重，偏弱則較難穩定累積或缺乏安全感。', weakNote: '目前土氣偏弱，穩定累積與收尾沉澱的力道較輕，宜建立固定作息與檢核表。', midNote: '目前土氣處於適中區間，務實執行與承擔力較為穩健。', strongNote: '目前土氣偏旺，包容與耐力強，但需防過度保守或扛下太多他人責任。' },
+        en: { plain: 'Symbolizes stability, trust, practicality, grounding, and integration.', effect: 'Balanced Earth is reliable; excess breeds stubbornness, while low Earth feels unsettled.', weakNote: 'Earth is weak; anchor routines and checklists to build steady reserves.', midNote: 'Earth is balanced; practical execution and reliability are solid.', strongNote: 'Earth is strong; high endurance—avoid over-carrying others’ duties.' }
+      },
+      '金': {
+        zh: { plain: '象徵決斷、規則、執行力、義氣與去蕪存菁的收斂力。', effect: '金氣適中時果斷俐落講原則；過旺易剛硬挑剔，偏弱則容易優柔寡斷或界線不清。', weakNote: '目前金氣偏弱，果斷取捨與設定界線的力道較柔和，宜練習明確拒絕與排優先級。', midNote: '目前金氣處於適中區間，原則感與執行效率較為協調。', strongNote: '目前金氣偏旺，原則與執行力強，溝通時多留一分柔軟與傾聽更圓融。' },
+        en: { plain: 'Symbolizes decisiveness, rules, execution, integrity, and refinement.', effect: 'Balanced Metal is crisp and fair; excess can feel harsh, while low Metal blurs boundaries.', weakNote: 'Metal is weak; practice clear prioritization and firm personal boundaries.', midNote: 'Metal is balanced; discipline and execution align well.', strongNote: 'Metal is strong; pair sharp standards with warm communication.' }
+      },
+      '水': {
+        zh: { plain: '象徵智慧、流動、適應力、溝通與深度思考的靈活性。', effect: '水氣適中時聰明靈活善應變；過旺易思慮紛雜或漂浮不定，偏弱則較缺乏彈性與緩衝。', weakNote: '目前水氣偏弱，靜心沉澱與彈性緩衝的空間較少，宜保留獨處思考與休息時間。', midNote: '目前水氣處於適中區間，冷靜思考與應變彈性較為平衡。', strongNote: '目前水氣偏旺，思維活躍敏銳，適合把想法寫下來轉成具體行動。' },
+        en: { plain: 'Symbolizes wisdom, flow, adaptability, communication, and deep reflection.', effect: 'Balanced Water is perceptive and agile; excess overthinks, while low Water reduces flexibility.', weakNote: 'Water is weak; protect quiet downtime and mental breathing room.', midNote: 'Water is balanced; calm analysis and adaptability stay in sync.', strongNote: 'Water is strong; capture rapid ideas in writing and turn them into steps.' }
+      }
+    };
+
+    const STEM_COMBINES = [
+      { pair: ['甲', '己'], el: '土', zh: { name: '甲己合化土', plain: '兩個天干相合並轉化為「土」能量。', effect: '若合化成功，整體能量會向土性靠攏並增強凝聚力。', advice: '順勢發揮土的整合與承擔力；若土過旺則加「金」梳理規範。' }, en: { name: 'Jia-Ji Combine into Earth (甲己合化土)', plain: 'Two stems combine and transform toward Earth energy.', effect: 'When transformed, cohesion and Earth weight increase.', advice: 'Leverage Earth stability; add Metal structure if Earth gets too heavy.' } },
+      { pair: ['乙', '庚'], el: '金', zh: { name: '乙庚合化金', plain: '兩個天干相合並轉化為「金」能量。', effect: '成化時金的果斷與收斂能量會被放大。', advice: '善用金的決斷與執行力處理取捨；若過剛宜加「水」柔化。' }, en: { name: 'Yi-Geng Combine into Metal (乙庚合化金)', plain: 'Stems combine toward Metal energy.', effect: 'When transformed, decisiveness and refining Metal expand.', advice: 'Use Metal clarity for key choices; add Water flexibility if rigid.' } },
+      { pair: ['丙', '辛'], el: '水', zh: { name: '丙辛合化水', plain: '兩個天干相合並轉化為「水」能量。', effect: '成化時互動偏向流動、智慧與調節平衡。', advice: '宜用「木」引導靈活思維化為具體行動，避免空想。' }, en: { name: 'Bing-Xin Combine into Water (丙辛合化水)', plain: 'Stems combine toward Water energy.', effect: 'When transformed, interaction leans toward flow and balance.', advice: 'Channel Water adaptability into concrete Wood action plans.' } },
+      { pair: ['丁', '壬'], el: '木', zh: { name: '丁壬合化木', plain: '兩個天干相合並轉化為「木」能量。', effect: '成化時有助於生發、延展與啟動新方向。', advice: '把握新計畫與學習契機，並加「金」聚焦重點。' }, en: { name: 'Ding-Ren Combine into Wood (丁壬合化木)', plain: 'Stems combine toward Wood energy.', effect: 'When transformed, growth and fresh starts gain momentum.', advice: 'Seize new initiatives while setting clear Metal milestones.' } },
+      { pair: ['戊', '癸'], el: '火', zh: { name: '戊癸合化火', plain: '兩個天干相合並轉化為「火」能量。', effect: '成化時熱度與行動驅動力會明顯提升。', advice: '善用熱情推進表達與曝光，並加「土」穩住節奏。' }, en: { name: 'Wu-Gui Combine into Fire (戊癸合化火)', plain: 'Stems combine toward Fire energy.', effect: 'When transformed, warmth and action drive rise.', advice: 'Use rising momentum for outreach, backed by steady Earth routines.' } }
+    ];
+
+    const SAN_HUI = [
+      { branches: ['寅', '卯', '辰'], el: '木', zh: { name: '寅卯辰三會木局', plain: '春天木氣最旺的三個地支齊聚。', effect: '同氣聚集，木的能量高度集中，推動與成長力道最大。', advice: '木氣極旺宜用「火」洩秀輸出，並用「金」設好邊界。' }, en: { name: 'Yin-Mao-Chen Directional Wood (寅卯辰三會木局)', plain: 'Three spring Wood branches gather.', effect: 'Strongest directional alignment; Wood concentrates strongly.', advice: 'Channel Wood into Fire output and set Metal boundaries.' } },
+      { branches: ['巳', '午', '未'], el: '火', zh: { name: '巳午未三會火局', plain: '夏天火氣最旺的三個地支齊聚。', effect: '火氣全面匯聚，熱度、曝光度與衝勁最強。', advice: '火氣極旺宜加「土」洩火定神與「水」降溫，防急躁。' }, en: { name: 'Si-Wu-Wei Directional Fire (巳午未三會火局)', plain: 'Three summer Fire branches gather.', effect: 'Strongest Fire concentration; high heat and momentum.', advice: 'Ground Fire with Earth routines and cool with Water rest.' } },
+      { branches: ['申', '酉', '戌'], el: '金', zh: { name: '申酉戌三會金局', plain: '秋天金氣最旺的三個地支齊聚。', effect: '金氣高度集中，決斷力、規則感與收斂力量最強。', advice: '金氣極旺宜用「水」洩金潤局，保持溝通彈性。' }, en: { name: 'Shen-You-Xu Directional Metal (申酉戌三會金局)', plain: 'Three autumn Metal branches gather.', effect: 'Strongest Metal concentration; sharp decisiveness.', advice: 'Soften strong Metal with Water communication flexibility.' } },
+      { branches: ['亥', '子', '丑'], el: '水', zh: { name: '亥子丑三會水局', plain: '冬天水氣最旺的三個地支齊聚。', effect: '水氣全面聚集，流動性、適應力與深層思考最強。', advice: '水氣極旺宜加「木」化思為行，並加「土」築堤收斂。' }, en: { name: 'Hai-Zi-Chou Directional Water (亥子丑三會水局)', plain: 'Three winter Water branches gather.', effect: 'Strongest Water concentration; high adaptability.', advice: 'Channel Water into Wood action steps and Earth structure.' } }
+    ];
+
+    const SAN_HE = [
+      { branches: ['申', '子', '辰'], el: '水', zh: { name: '申子辰三合水局', plain: '生方、旺方、墓庫三個地支湊齊合成水局。', effect: '形成跨方位合作連線，水的能量連貫成勢。', advice: '善用資訊整合與人脈串聯，並用「木」產出具體成果。' }, en: { name: 'Shen-Zi-Chen Triple Harmony Water (申子辰三合水局)', plain: 'Birth, peak, and storage branches form a Water frame.', effect: 'Links positions into coordinated Water flow.', advice: 'Use network flow wisely and convert ideas into Wood deliverables.' } },
+      { branches: ['寅', '午', '戌'], el: '火', zh: { name: '寅午戌三合火局', plain: '生方、旺方、墓庫三個地支湊齊合成火局。', effect: '火勢連成一氣，行動與感染力強。', advice: '適合衝刺亮眼目標，同時用「土」做好收尾控管。' }, en: { name: 'Yin-Wu-Xu Triple Harmony Fire (寅午戌三合火局)', plain: 'Birth, peak, and storage branches form a Fire frame.', effect: 'Connects action and visibility into a Fire surge.', advice: 'Push high-visibility goals and ground follow-through with Earth.' } },
+      { branches: ['巳', '酉', '丑'], el: '金', zh: { name: '巳酉丑三合金局', plain: '生方、旺方、墓庫三個地支湊齊合成金局。', effect: '金氣凝聚成局，重視效率、原則與精準落實。', advice: '適合制度建立與精準執行，對人保持「水」的傾聽。' }, en: { name: 'Si-You-Chou Triple Harmony Metal (巳酉丑三合金局)', plain: 'Birth, peak, and storage branches form a Metal frame.', effect: 'Consolidates efficiency, standards, and precision.', advice: 'Ideal for process building; pair with Water empathy.' } },
+      { branches: ['亥', '卯', '未'], el: '木', zh: { name: '亥卯未三合木局', plain: '生方、旺方、墓庫三個地支湊齊合成木局。', effect: '木氣連貫成局，發展性強，適合開拓與長期布局。', advice: '適合中長期佈局，透過「火」定期發表階段成果。' }, en: { name: 'Hai-Mao-Wei Triple Harmony Wood (亥卯未三合木局)', plain: 'Birth, peak, and storage branches form a Wood frame.', effect: 'Supports expansion and longer-term plans.', advice: 'Great for long-term growth; share outputs via Fire expression.' } }
+    ];
+
+    const BAN_HE_SHENG = [
+      { pair: ['申', '子'], el: '水', zh: { name: '申子半合（生水）', plain: '有起點（申）又有主將（子），湊成一半的水局。', effect: '水氣有起跑也有核心帶動，生發力道明確。', advice: '適合啟動資訊整理與靈活溝通，遇「辰」則成完整三合。' }, en: { name: 'Shen-Zi Half Harmony Water (申子半合)', plain: 'Start and peak branches pair halfway toward Water.', effect: 'Clear upward Water momentum.', advice: 'Good for research and agile networking; completes with Chen.' } },
+      { pair: ['寅', '午'], el: '火', zh: { name: '寅午半合（生火）', plain: '有起點（寅）又有主將（午），湊成一半的火局。', effect: '火勢容易被點燃並往上走，行動上有起色。', advice: '把握行動起勢推進重點任務，並搭配「土」穩健收尾。' }, en: { name: 'Yin-Wu Half Harmony Fire (寅午半合)', plain: 'Start and peak branches pair halfway toward Fire.', effect: 'Ignites action quickly.', advice: 'Ride early momentum and anchor follow-through with Earth.' } },
+      { pair: ['巳', '酉'], el: '金', zh: { name: '巳酉半合（生金）', plain: '有起點（巳）又有主將（酉），湊成一半的金局。', effect: '金氣容易被帶動成形，做事講究方法與俐落度。', advice: '適合優化流程與精簡雜務，保持溝通溫度更圓融。' }, en: { name: 'Si-You Half Harmony Metal (巳酉半合)', plain: 'Start and peak branches pair halfway toward Metal.', effect: 'Encourages structured methods and crisp execution.', advice: 'Refine workflows while keeping communication warm.' } },
+      { pair: ['亥', '卯'], el: '木', zh: { name: '亥卯半合（生木）', plain: '有起點（亥）又有主將（卯），湊成一半的木局。', effect: '木氣有水滋潤並往外伸展，起步動能良好。', advice: '適合開啟新學習或創意企劃，逐步落實成可見成果。' }, en: { name: 'Hai-Mao Half Harmony Wood (亥卯半合)', plain: 'Start and peak branches pair halfway toward Wood.', effect: 'Supports early growth and outward momentum.', advice: 'Launch learning or creative projects step by step.' } }
+    ];
+
+    const BAN_HE_MU = [
+      { pair: ['子', '辰'], el: '水', zh: { name: '子辰半合（墓水）', plain: '有主將（子）又有收庫（辰），湊成另一半的水局。', effect: '水氣偏向收攏、沉澱與存檔，適合累積而非盲目擴散。', advice: '適合整理知識庫、複盤經驗與儲備資源。' }, en: { name: 'Zi-Chen Half Harmony Water (子辰半合)', plain: 'Peak and storage branches pair toward Water.', effect: 'Favors consolidation and storing rather than rushing.', advice: 'Organize notes, review lessons, and build reserves.' } },
+      { pair: ['午', '戌'], el: '火', zh: { name: '午戌半合（墓火）', plain: '有主將（午）又有收庫（戌），湊成另一半的火局。', effect: '火氣有聚攏收斂傾向，能量集中但也容易悶熱。', advice: '適合專注攻克單一目標，注意適度散熱與抒發。' }, en: { name: 'Wu-Xu Half Harmony Fire (午戌半合)', plain: 'Peak and storage branches pair toward Fire.', effect: 'Concentrates Fire energy; can feel intense.', advice: 'Focus on one core target and schedule cool-down.' } },
+      { pair: ['酉', '丑'], el: '金', zh: { name: '酉丑半合（墓金）', plain: '有主將（酉）又有收庫（丑），湊成另一半的金局。', effect: '金氣傾向整理、歸納與入庫，做事穩重但步調偏慢。', advice: '適合盤點資產、歸檔結案與建立長期制度。' }, en: { name: 'You-Chou Half Harmony Metal (酉丑半合)', plain: 'Peak and storage branches pair toward Metal.', effect: 'Favors sorting, archiving, and steady pacing.', advice: 'Great for auditing, closing tasks, and system building.' } },
+      { pair: ['卯', '未'], el: '木', zh: { name: '卯未半合（墓木）', plain: '有主將（卯）又有收庫（未），湊成另一半的木局。', effect: '木氣有向庫位靠攏趨勢，代表資源整合與收成。', advice: '適合整合既有資源與人脈，轉化為實際成果。' }, en: { name: 'Mao-Wei Half Harmony Wood (卯未半合)', plain: 'Peak and storage branches pair toward Wood.', effect: 'Points toward consolidating gains and resources.', advice: 'Consolidate existing networks and convert groundwork into results.' } }
+    ];
+
+    const GONG_HE = [
+      { pair: ['申', '辰'], mid: '子', el: '水', zh: { name: '申辰拱合水局', plain: '頭尾兩個字到了，但中間關鍵的「子」不在盤中。', effect: '兩邊隔空呼應、缺了中間主將，力量較溫和。', advice: '宜主動搭建橋樑或把握「子」時機引動串連。' }, en: { name: 'Shen-Chen Arched Water (申辰拱合)', plain: 'Outer branches align while center 子 is absent.', effect: 'Gentle background resonance without full center drive.', advice: 'Bridge both ends or leverage Zi timing to activate synergy.' } },
+      { pair: ['寅', '戌'], mid: '午', el: '火', zh: { name: '寅戌拱合火局', plain: '頭尾兩個字到了，但中間關鍵的「午」不在盤中。', effect: '火局處於半拱狀態，有潛在連結但爆發力較溫和。', advice: '宜主動增加曝光與行動觸發點帶動進度。' }, en: { name: 'Yin-Xu Arched Fire (寅戌拱合)', plain: 'Outer branches align while center 午 is absent.', effect: 'Latent Fire connection with milder burst.', advice: 'Add proactive visibility or Wu timing triggers.' } },
+      { pair: ['巳', '丑'], mid: '酉', el: '金', zh: { name: '巳丑拱合金局', plain: '頭尾兩個字到了，但中間關鍵的「酉」不在盤中。', effect: '兩端互相照應，金氣有凝聚意圖但尚缺核心催化。', advice: '宜補上明確檢核標準與決策節點讓合作成形。' }, en: { name: 'Si-Chou Arched Metal (巳丑拱合)', plain: 'Outer branches align while center 酉 is absent.', effect: 'Hints at Metal gathering without central spark.', advice: 'Set clear checkpoints and milestones to solidify plans.' } },
+      { pair: ['亥', '未'], mid: '卯', el: '木', zh: { name: '亥未拱合木局', plain: '頭尾兩個字到了，但中間關鍵的「卯」不在盤中。', effect: '木氣兩端相呼應，具備潛在連動，需時間推動。', advice: '保持耐心培育與定期溝通，遇「卯」時機最易開花。' }, en: { name: 'Hai-Wei Arched Wood (亥未拱合)', plain: 'Outer branches align while center 卯 is absent.', effect: 'Underlying Wood link that matures gradually.', advice: 'Nurture steadily and pitch actively during Mao timing.' } }
+    ];
+
+    const LIU_HE = [
+      { pair: ['子', '丑'], el: '土', zh: { name: '子丑六合', plain: '兩個地支一對一緊密相合。', effect: '彼此牽動直接，容易緊密互動或共同進退。', advice: '適合務實合作，但需事先界定責任分工避免牽絆。' }, en: { name: 'Zi-Chou Six Harmony (子丑六合)', plain: 'Direct one-to-one branch pairing.', effect: 'Close mutual pull; tight alignment or shared commitments.', advice: 'Great for close partnerships; define clear roles early.' } },
+      { pair: ['寅', '亥'], el: '木', zh: { name: '寅亥六合', plain: '亥與寅一對一相合，偏向木的能量。', effect: '水木相合帶生助，互動上較容易互相支援。', advice: '順勢借力推進合作與學習，留意細節核對。' }, en: { name: 'Yin-Hai Six Harmony (寅亥六合)', plain: 'Hai and Yin pair up toward Wood.', effect: 'Supportive Water-to-Wood flow helping smooth progress.', advice: 'Leverage mutual support while double-checking details.' } },
+      { pair: ['卯', '戌'], el: '火', zh: { name: '卯戌六合', plain: '卯與戌一對一相合，傳統多論合火。', effect: '木土相合轉化，互動中既有合作也有立場磨合。', advice: '先求共識再談細節，用正向溝通轉為互補。' }, en: { name: 'Mao-Xu Six Harmony (卯戌六合)', plain: 'Mao and Xu pair up, traditionally toward Fire.', effect: 'Combines cooperation with practical stance adjustment.', advice: 'Align on shared goals first and bridge differences openly.' } },
+      { pair: ['辰', '酉'], el: '金', zh: { name: '辰酉六合', plain: '辰與酉一對一相合，偏向金的能量。', effect: '土金相合，互動上偏向務實、整合與建立秩序。', advice: '適合簽約、制度整合與資源盤點，保持適度靈活。' }, en: { name: 'Chen-You Six Harmony (辰酉六合)', plain: 'Chen and You pair up toward Metal.', effect: 'Earth-Metal pairing favoring order and realism.', advice: 'Ideal for agreements and integration; keep slight flexibility.' } },
+      { pair: ['巳', '申'], el: '水', zh: { name: '巳申六合', plain: '巳與申一對一相合，傳統論合水。', effect: '火金相合帶變動，互動中常伴隨轉折或調整。', advice: '合作條件與權責務必白紙黑字確認，保留彈性。' }, en: { name: 'Si-Shen Six Harmony (巳申六合)', plain: 'Si and Shen pair up, traditionally toward Water.', effect: 'Fire-Metal interaction often accompanied by shifts.', advice: 'Put terms in writing early and stay adaptable.' } },
+      { pair: ['午', '未'], el: '土', zh: { name: '午未六合', plain: '午與未一對一相合，偏向土的能量。', effect: '火土相貼，彼此關係緊密，容易互相影響。', advice: '善用緊密默契推進事務，留意情緒界線。' }, en: { name: 'Wu-Wei Six Harmony (Wu-Wei)', plain: 'Wu and Wei pair closely toward Earth.', effect: 'Close Fire-Earth bond with mutual influence.', advice: 'Use strong rapport productively while keeping boundaries.' } }
+    ];
+
+    const AN_HE = [
+      { pair: ['寅', '丑'], el: '木', zh: { name: '寅丑暗合', plain: '表面未必明合，但藏干暗中呼應。', effect: '屬於檯面下或私底下的互動，容易有隱性牽動。', advice: '適合低調籌備、私下請益貴人，成熟後再公開。' }, en: { name: 'Yin-Chou Hidden Harmony (Yin-Chou)', plain: 'Hidden stems connect beneath the surface.', effect: 'Subtle or behind-the-scenes support and pull.', advice: 'Prepare quietly behind the scenes and seek discreet help.' } },
+      { pair: ['午', '亥'], el: '火', zh: { name: '午亥暗合', plain: '午與亥的藏干暗中交會。', effect: '表面看似不同路，但私下有交集或連動。', advice: '私下溝通比公開表態更有效，但需守住原則底線。' }, en: { name: 'Wu-Hai Hidden Harmony (Wu-Hai)', plain: 'Hidden stems link Wu and Hai quietly.', effect: 'Quiet overlap in priorities or emotions.', advice: 'One-on-one talks work well; keep clear boundaries.' } },
+      { pair: ['卯', '申'], el: '金', zh: { name: '卯申暗合', plain: '卯與申暗中相合。', effect: '帶有不易明說的連結或拉扯，常在細節中顯現。', advice: '留意細節溝通與期望落差，避免猜測產生誤會。' }, en: { name: 'Mao-Shen Hidden Harmony (Mao-Shen)', plain: 'Subtle hidden link between Mao and Shen.', effect: 'Appears in fine details or private dynamics.', advice: 'Clarify subtle expectations directly to avoid friction.' } }
+    ];
+
+    const LIU_CHONG = [
+      { pair: ['子', '午'], zh: { name: '子午相沖', plain: '水與火正面交鋒。', effect: '帶來變動、奔波、情緒起伏或抉擇壓力（不扣五行總分）。', advice: '可用「木」通關或「丑／未」合解；重大決定先冷卻 24 小時。' }, en: { name: 'Zi-Wu Clash (Zi-Wu)', plain: 'Direct opposition between Water and Fire.', effect: 'Brings change, movement, or emotional swings (score unchanged).', advice: 'Bridge with Wood or Chou/Wei; cool off 24h before major choices.' } },
+      { pair: ['丑', '未'], zh: { name: '丑未相沖', plain: '兩個土支正面相對互沖。', effect: '容易遇到環境調整、換位或固執己見的拉扯。', advice: '可用「金」洩土或「子／午」合解；主動調整分工與環境。' }, en: { name: 'Chou-Wei Clash (Chou-Wei)', plain: 'Two Earth branches clash directly.', effect: 'Points to setting shifts or stubborn standoffs.', advice: 'Channel Earth with Metal or Zi/Wu; proactively adjust roles.' } },
+      { pair: ['寅', '申'], zh: { name: '寅申相沖', plain: '木與金正面互沖。', effect: '走動、外出、行程變動或計畫修改的頻率較高。', advice: '可用「水」通關或「亥／巳」合解；預留行程彈性與注意安全。' }, en: { name: 'Yin-Shen Clash (Yin-Shen)', plain: 'Wood and Metal clash directly.', effect: 'Higher travel, schedule changes, or plan revisions.', advice: 'Bridge with Water or Hai/Si; keep schedule buffers.' } },
+      { pair: ['卯', '酉'], zh: { name: '卯酉相沖', plain: '木與金正面互沖。', effect: '容易在溝通、原則立場或路線選擇上出現碰撞。', advice: '可用「水」通關或「戌／辰」合解；溝通先講重點、保留緩衝。' }, en: { name: 'Mao-You Clash (Mao-You)', plain: 'Wood and Metal clash directly.', effect: 'Friction around communication or principles.', advice: 'Bridge with Water or Xu/Chen; communicate calmly.' } },
+      { pair: ['辰', '戌'], zh: { name: '辰戌相沖', plain: '兩個土庫正面互沖。', effect: '象徵舊局翻新、立場轉換或內心想法反覆。', advice: '可用「金」洩土或「酉／卯」合解；主動斷捨離與列利弊清單。' }, en: { name: 'Chen-Xu Clash (Chen-Xu)', plain: 'Two Earth storage branches clash directly.', effect: 'Signals resetting old setups or shifting stances.', advice: 'Channel Earth with Metal or You/Mao; list pros & cons first.' } },
+      { pair: ['巳', '亥'], zh: { name: '巳亥相沖', plain: '火與水正面互沖。', effect: '決策、環境或心態容易出現冷熱交替與轉折。', advice: '可用「木」通關或「申／寅」合解；分階段推進轉折。' }, en: { name: 'Si-Hai Clash (Si-Hai)', plain: 'Fire and Water clash directly.', effect: 'Turning points and shifting decisions.', advice: 'Bridge with Wood or Shen/Yin; pace transitions in stages.' } }
+    ];
+
+    const XING_RULES = [
+      { set: ['寅', '巳', '申'], type: '三刑', zh: { name: '寅巳申三刑', plain: '三個地支湊齊形成三刑。', effect: '行事容易急躁、想太多或遇到規則與人際考驗。', advice: '可用「水」潤局通關；放慢節奏並依書面紀錄執行。' }, en: { name: 'Yin-Si-Shen Triple Punishment (Yin-Si-Shen)', plain: 'Three branches form a friction pattern.', effect: 'Can bring haste, overthinking, or rule/people tests.', advice: 'Cool with Water; slow down and follow documented rules.' } },
+      { pair: ['寅', '巳'], type: '相刑', zh: { name: '寅巳相刑', plain: '寅與巳之間產生刑的互動。', effect: '推進事情時容易遇到干擾或思慮過多。', advice: '可用「土」洩火定神；把任務拆成小里程碑。' }, en: { name: 'Yin-Si Punishment (Yin-Si)', plain: 'Friction between Yin and Si.', effect: 'Interruptions or overthinking.', advice: 'Ground Fire with Earth; break tasks into small steps.' } },
+      { pair: ['巳', '申'], type: '相刑', zh: { name: '巳申相刑', plain: '巳與申之間產生刑的互動。', effect: '溝通或合作時容易卡關、意見分歧。', advice: '可用「土」通關；合作前確認規格與權責細節。' }, en: { name: 'Si-Shen Punishment (Si-Shen)', plain: 'Friction between Si and Shen.', effect: 'Possible stalls or disagreements.', advice: 'Bridge with Earth; verify specs and roles upfront.' } },
+      { set: ['丑', '戌', '未'], type: '三刑', zh: { name: '丑戌未三刑', plain: '三個土支湊齊形成三刑。', effect: '容易在原則、固執或責任歸屬上較勁。', advice: '可用「金」洩厚土；適度放權，別把責任全攬。' }, en: { name: 'Chou-Xu-Wei Triple Punishment (Chou-Xu-Wei)', plain: 'Three Earth branches form a friction pattern.', effect: 'Tugs over principles or responsibility.', advice: 'Vent heavy Earth with Metal; delegate clearly.' } },
+      { pair: ['丑', '戌'], type: '相刑', zh: { name: '丑戌相刑', plain: '丑與戌之間產生刑的互動。', effect: '容易有立場堅持不下或做事卡住的感覺。', advice: '可用「金」洩土流通；遇到卡點先換角度。' }, en: { name: 'Chou-Xu Punishment (Chou-Xu)', plain: 'Friction between Chou and Xu.', effect: 'Stiff positions or feeling stuck.', advice: 'Channel Earth with Metal; seek a fresh perspective.' } },
+      { pair: ['戌', '未'], type: '相刑', zh: { name: '戌未相刑', plain: '戌與未之間產生刑的互動。', effect: '容易急躁或內耗，建議留出緩衝時間。', advice: '可用「金」洩土或「水」潤燥；排程預留緩衝空檔。' }, en: { name: 'Xu-Wei Punishment (Xu-Wei)', plain: 'Friction between Xu and Wei.', effect: 'Impatience or inner drain.', advice: 'Vent with Metal and cool with Water; keep buffers.' } },
+      { pair: ['子', '卯'], type: '相刑', zh: { name: '子卯相刑', plain: '子與卯之間產生刑的互動。', effect: '說話太直或相處分寸拿捏不準時易起摩擦。', advice: '可用「火」洩木或「丑／戌」合解；放緩語氣、文字確認。' }, en: { name: 'Zi-Mao Punishment (Zi-Mao)', plain: 'Friction interaction between Zi and Mao.', effect: 'Blunt phrasing or boundary missteps can cause friction.', advice: 'Vent Wood with Fire or Chou/Xu; soften tone.' } },
+      { single: '辰', type: '自刑', zh: { name: '辰辰自刑', plain: '自己跟自己較勁。', effect: '容易反覆思量、自我要求高或陷入糾結。', advice: '可用「金」洩土或「酉」合解；設定截止線避免糾結。' }, en: { name: 'Chen-Chen Self-Punishment (Chen-Chen)', plain: 'Repeated Chen creates inner second-guessing.', effect: 'High self-demand or looping internal debates.', advice: 'Channel Earth with Metal or You; prioritize done over perfect.' } },
+      { single: '午', type: '自刑', zh: { name: '午午自刑', plain: '兩個午火疊加形成的自刑。', effect: '情緒或行動容易升溫太快、急著求成。', advice: '可用「土」洩火或「水」降溫；先冷靜再回應。' }, en: { name: 'Wu-Wu Self-Punishment (Wu-Wu)', plain: 'Repeated Wu heats up action or emotion quickly.', effect: 'Watch for rushing or over-heating.', advice: 'Ground with Earth and cool with Water before reacting.' } },
+      { single: '酉', type: '自刑', zh: { name: '酉酉自刑', plain: '兩個酉金疊加形成的自刑。', effect: '容易挑剔、吹毛求疵或給自己太大標準。', advice: '可用「水」洩金潤局；聚焦關鍵重點並留容錯空間。' }, en: { name: 'You-You Self-Punishment (You-You)', plain: 'Repeated You sharpens perfectionism.', effect: 'Prone to nitpicking or heavy standards.', advice: 'Soften Metal with Water; focus on the vital 20%.' } },
+      { single: '亥', type: '自刑', zh: { name: '亥亥自刑', plain: '兩個亥水疊加形成的自刑。', effect: '容易想很多、情緒波動或內心戲偏多。', advice: '可用「木」洩水化思為行；寫下來並轉成小行動。' }, en: { name: 'Hai-Hai Self-Punishment (Hai-Hai)', plain: 'Repeated Hai amplifies mental/emotional waves.', effect: 'Prone to overthinking or mood swings.', advice: 'Channel Water into Wood action; take one small step.' } }
+    ];
+
+    const LIU_HAI = [
+      { pair: ['子', '未'], zh: { name: '子未相害', plain: '暗中妨害、互相干擾。', effect: '常在細節或人情上受到干擾、感到委屈。', advice: '可用「金」通關或「午／丑」合解；事前說清楚期待。' }, en: { name: 'Zi-Wei Harm (Zi-Wei)', plain: 'Subtle interference between Zi and Wei.', effect: 'Good intentions can get tangled in details.', advice: 'Bridge with Metal or Wu/Chou; state boundaries early.' } },
+      { pair: ['丑', '午'], zh: { name: '丑午相害', plain: '午與丑之間產生相害。', effect: '付出很多但感受上覺得卡住，需要多溝通。', advice: '可用「木」疏土或「子／未」合解；主動表達需求。' }, en: { name: 'Chou-Wu Harm (Chou-Wu)', plain: 'Friction between Chou and Wu.', effect: 'Effort may feel under-appreciated.', advice: 'Loosen with Wood or Zi/Wei; voice needs openly.' } },
+      { pair: ['寅', '巳'], zh: { name: '寅巳相害', plain: '寅與巳之間產生相害。', effect: '計畫進行時容易有旁枝干擾，宜保留備案。', advice: '可用「土」洩火定神；核心任務專線推進並備 Plan B。' }, en: { name: 'Yin-Si Harm (Yin-Si)', plain: 'Side-distractions between Yin and Si.', effect: 'Keep backup plans ready when executing.', advice: 'Ground Fire with Earth; keep a clear Plan B ready.' } },
+      { pair: ['卯', '辰'], zh: { name: '卯辰相害', plain: '卯與辰之間產生相害。', effect: '人際或合作中容易有隱性摩擦，宜把話說清楚。', advice: '可用「火」通關或「酉／戌」合解；權責白紙黑字。' }, en: { name: 'Mao-Chen Harm (Mao-Chen)', plain: 'Quiet friction between Mao and Chen.', effect: 'Clarify expectations early in collaborations.', advice: 'Bridge with Fire or You/Xu; put terms in writing.' } },
+      { pair: ['申', '亥'], zh: { name: '申亥相害', plain: '申與亥之間產生相害。', effect: '思緒或局勢容易被干擾而分心，需維持專注。', advice: '可用「木」洩水聚焦；每天鎖定 1–2 件核心要務。' }, en: { name: 'Shen-Hai Harm (Shen-Hai)', plain: 'Distraction or cross-pull between Shen and Hai.', effect: 'Protect focus amid shifting details.', advice: 'Channel Water into focused Wood tasks.' } },
+      { pair: ['酉', '戌'], zh: { name: '酉戌相害', plain: '酉與戌之間產生相害。', effect: '容易在原則或小細節上產生疙瘩。', advice: '可用「水」洩金潤局；抓大放小、對事不對人。' }, en: { name: 'You-Xu Harm (You-Xu)', plain: 'Minor friction between You and Xu.', effect: 'Avoid getting hung up on small points.', advice: 'Soften Metal with Water; focus on the big picture.' } }
+    ];
+
+    const LIU_PO = [
+      { pair: ['子', '酉'], zh: { name: '子酉相破', plain: '打破原狀、拆解平衡。', effect: '原本的安排或節奏容易出現小變動。', advice: '可用「木」洩水轉化；將小變動視為優化契機。' }, en: { name: 'Zi-You Break (Zi-You)', plain: 'Disrupts existing balance or routine.', effect: 'Expect minor adjustments to plans or rhythm.', advice: 'Channel Water into Wood improvements.' } },
+      { pair: ['丑', '辰'], zh: { name: '丑辰相破', plain: '丑與辰之間產生相破。', effect: '容易有結構微調或重新洗牌的狀況。', advice: '可用「金」洩土梳理；順勢整理舊有分工與資料。' }, en: { name: 'Chou-Chen Break (Chou-Chen)', plain: 'Shifts existing arrangement between Chou and Chen.', effect: 'Points to structural tweaking or re-sorting.', advice: 'Channel Earth with Metal; clean up outdated workflows.' } },
+      { pair: ['寅', '亥'], zh: { name: '寅亥相破', plain: '寅與亥之間產生相破。', effect: '原本順暢的事可能出現小裂縫，宜留意細節。', advice: '可用「火」暖局洩秀；推進到 70%–80% 做收尾複檢。' }, en: { name: 'Yin-Hai Break (Yin-Hai)', plain: 'Small crack in a smooth flow.', effect: 'Watch small details even when things look smooth.', advice: 'Warm with Fire; run a final checklist at 70–80%.' } },
+      { pair: ['卯', '午'], zh: { name: '卯午相破', plain: '卯與午之間產生相破。', effect: '容易因為太急或太衝而打亂原本步調。', advice: '可用「土」洩火或「未／戌」合解；預留 20% 緩衝。' }, en: { name: 'Mao-Wu Break (Mao-Wu)', plain: 'Haste can break steady pacing.', effect: 'Avoid rushing ahead of preparation.', advice: 'Ground Fire with Earth or Wei/Xu; keep a 20% buffer.' } },
+      { pair: ['巳', '申'], zh: { name: '巳申相破', plain: '巳與申之間產生相破。', effect: '合作或決策容易出現變數，保持彈性較佳。', advice: '可用「土」通關；重要決策分階段確認。' }, en: { name: 'Si-Shen Break (Si-Shen)', plain: 'Variables in plans or partnerships.', effect: 'Stay flexible when terms shift.', advice: 'Bridge with Earth; confirm agreements in stages.' } },
+      { pair: ['未', '戌'], zh: { name: '未戌相破', plain: '未與戌之間產生相破。', effect: '既有計畫容易有變動，需適時修正方向。', advice: '可用「金」洩土理順；定期檢視進度並微調方向。' }, en: { name: 'Wei-Xu Break (Wei-Xu)', plain: 'Adjustments to existing plans.', effect: 'Fine-tune direction as conditions evolve.', advice: 'Channel Earth with Metal; review milestones regularly.' } }
+    ];
+
+    const WUXING_ACTION_TIPS = {
+      '木': { zh: { strong: '木氣偏旺，可加「火」洩秀輸出或加「金」修剪訂定規則。', weak: '木氣偏弱，可加「水」生木（閱讀、靜心）或加「木」扶助（親近綠意、規劃新目標）。', medium: '木氣適中，維持穩健規劃與學習節奏即可。' }, en: { strong: 'Wood is strong: add Fire to channel output or Metal to set structure.', weak: 'Wood is weak: add Water to nourish or Wood to support.', medium: 'Wood is balanced: keep a steady planning pace.' } },
+      '火': { zh: { strong: '火氣偏旺，可加「土」洩火定神或加「水」降溫制衡。', weak: '火氣偏弱，可加「木」生火或加「火」扶助（增加曝光與行動）。', medium: '火氣適中，保持熱情與行動節奏即可。' }, en: { strong: 'Fire is strong: add Earth to ground or Water to cool down.', weak: 'Fire is weak: add Wood to fuel or Fire to support.', medium: 'Fire is balanced: maintain your momentum.' } },
+      '土': { zh: { strong: '土氣偏旺，可加「金」洩氣引導輸出或加「木」疏土鬆動。', weak: '土氣偏弱，可加「火」生土或加「土」扶助（固定作息與儲備）。', medium: '土氣適中，維持務實穩健的節奏即可。' }, en: { strong: 'Earth is strong: add Metal to refine or Wood to loosen rigidity.', weak: 'Earth is weak: add Fire to warm or Earth to support.', medium: 'Earth is balanced: maintain steady grounding.' } },
+      '金': { zh: { strong: '金氣偏旺，可加「水」洩金潤局或加「火」煉金柔化。', weak: '金氣偏弱，可加「土」生金或加「金」扶助（明確界線與果斷取捨）。', medium: '金氣適中，維持紀律與通融並行的節奏即可。' }, en: { strong: 'Metal is strong: add Water to soften or Fire to temper.', weak: 'Metal is weak: add Earth to build foundation or Metal to support.', medium: 'Metal is balanced: keep discipline and flexibility aligned.' } },
+      '水': { zh: { strong: '水氣偏旺，可加「木」洩水化思為行或加「土」築堤收斂。', weak: '水氣偏弱，可加「金」生水或加「水」扶助（保留獨處留白與休息）。', medium: '水氣適中，維持冷靜思考與彈性應變即可。' }, en: { strong: 'Water is strong: add Wood to act or Earth to contain.', weak: 'Water is weak: add Metal to generate or Water to support.', medium: 'Water is balanced: keep calm adaptability.' } }
+    };
+
+    let currentLang = 'zh';
+    let wuxingChart = null;
+    let wuxingChartType = 'bar';
+    let wuxingGuideSortMode = 'default';
+    let genderValue = 1;
+    let selectedDayunIndex = 0;
+    let selectedHourlyMetric = 'overall';
+    let combHourlyChart = null;
+    let latestHourlySeries = [];
+
+    const HOURLY_METRIC_KEYS = [
+      'overall', 'love', 'career', 'wealth', 'benefactor', 'elder',
+      'friction', 'popularity', 'peach', 'directWealth', 'indirectWealth',
+      'spending', 'decision', 'health', 'emotion', 'study', 'travel', 'action'
+    ];
+    const HOURLY_WARNING_KEYS = new Set(['friction', 'spending']);
+
+    let latestBasePillars = null;
+    let latestEightChar = null;
+    let latestDayGan = null;
+    let latestMonthBranch = null;
+    let latestBaseMetrics = null;
+    let latestFormalDaYuns = [];
+
+    function t() { return I18N[currentLang]; }
+    function formatElement(el) { return t().elements[el] || el; }
+    function formatShishen(ss) { return t().shishenNames[ss] || ss; }
+    function formatPillarLabel(label) { return t().pillarLabels[label] || label; }
+
+    function populateHourSelect() {
+      const sel = document.getElementById('target-hour-select');
+      const prevVal = sel.value || '12';
+      sel.innerHTML = SHI_CHEN_OPTIONS.map(opt => `<option value="${opt.hour}">${opt[currentLang]}</option>`).join('');
+      sel.value = prevVal;
+    }
+
+    function updateSectExplanation() {
+      const L = t();
+      const sect = Number(document.getElementById('sect-select').value);
+      const dtVal = document.getElementById('dt-input').value;
+      document.getElementById('sect-explanation').textContent = sect === 2 ? L.sectDesc2 : L.sectDesc1;
+      const alertEl = document.getElementById('sect-alert');
+      if (dtVal && new Date(dtVal).getHours() === 23) {
+        alertEl.textContent = L.sectLateZiAlert;
+        alertEl.style.display = 'block';
+        return;
+      }
+      alertEl.style.display = 'none';
+    }
+
+    function getShishen(dayGan, targetStem) {
+      const dayMeta = STEM_META[dayGan];
+      const tgtMeta = STEM_META[targetStem];
+      const samePolarity = dayMeta.yinYang === tgtMeta.yinYang;
+      const elOrder = ['木', '火', '土', '金', '水'];
+      const rel = (elOrder.indexOf(tgtMeta.el) - elOrder.indexOf(dayMeta.el) + 5) % 5;
+      if (rel === 0) return samePolarity ? '比肩' : '劫財';
+      if (rel === 1) return samePolarity ? '食神' : '傷官';
+      if (rel === 2) return samePolarity ? '偏財' : '正財';
+      if (rel === 3) return samePolarity ? '七殺' : '正官';
+      return samePolarity ? '偏印' : '正印';
+    }
+
+    function hasSubset(pool, targetArr) {
+      const copy = [...pool];
+      for (const item of targetArr) {
+        const idx = copy.indexOf(item);
+        if (idx === -1) return false;
+        copy.splice(idx, 1);
+      }
+      return true;
+    }
+
+    function removeSubset(pool, targetArr) {
+      for (const item of targetArr) {
+        const idx = pool.indexOf(item);
+        if (idx !== -1) pool.splice(idx, 1);
+      }
+    }
+
+    function checkDeLingOrTongGen(el, monthBranch, allBranches) {
+      const monthHas = BRANCH_HIDDEN[monthBranch].some(h => STEM_META[h.stem].el === el);
+      const rootBranches = allBranches.filter(b => BRANCH_HIDDEN[b].some(h => STEM_META[h.stem].el === el));
+      return { deLing: monthHas, tongGen: rootBranches.length > 0, rootBranches };
+    }
+
+    function buildEventHtml(tagClass, tagText, titleText, plainText, effectText, adviceText) {
+      const L = t();
+      return `<span class="${tagClass}">${tagText}</span>${titleText}` +
+        `<span class="plain-desc">${L.plainPrefix}${plainText}</span>` +
+        `<span class="effect-desc">${L.effectPrefix}${effectText}</span>` +
+        (adviceText ? `<span class="effect-desc" style="color:#1e3a8a; font-weight:600;">${L.advicePrefix}${adviceText}</span>` : '');
+    }
+
+    function computeChartMetrics(pillars, dayGan, monthBranch) {
+      const stems = pillars.map(p => p.gan);
+      const branches = pillars.map(p => p.zhi);
+      const wuxingBreakdown = {};
+      ELEMENTS.forEach(el => {
+        wuxingBreakdown[el] = { gan: 0, canggan: 0, stemCombine: 0, branchCombine: 0 };
+      });
+      const shishenStats = {};
+      SHISHEN_LIST.forEach((ss, order) => {
+        shishenStats[ss] = { ss, score: 0, count: 0, order };
+      });
+      const eventItems = [];
+
+      pillars.forEach((p, idx) => {
+        wuxingBreakdown[STEM_META[p.gan].el].gan += SCORE_CONFIG.stemBase;
+        if (idx !== 2) {
+          const ss = getShishen(dayGan, p.gan);
+          shishenStats[ss].score += SCORE_CONFIG.stemBase;
+          shishenStats[ss].count += 1;
+        }
+      });
+
+      branches.forEach(b => {
+        BRANCH_HIDDEN[b].forEach(h => {
+          wuxingBreakdown[STEM_META[h.stem].el].canggan += h.score;
+          const ss = getShishen(dayGan, h.stem);
+          shishenStats[ss].score += h.score;
+          shishenStats[ss].count += 1;
+        });
+      });
+
+      const stemPool = [...stems];
+      STEM_COMBINES.forEach(rule => {
+        while (hasSubset(stemPool, rule.pair)) {
+          removeSubset(stemPool, rule.pair);
+          const status = checkDeLingOrTongGen(rule.el, monthBranch, branches);
+          const loc = rule[currentLang];
+          const elDisp = formatElement(rule.el);
+          if (status.deLing || status.tongGen) {
+            wuxingBreakdown[rule.el].stemCombine += SCORE_CONFIG.stemCombine;
+            const reasons = currentLang === 'zh'
+              ? [status.deLing ? '得月令' : null, status.tongGen ? `通根於${status.rootBranches.join('、')}` : null].filter(Boolean).join('、')
+              : [status.deLing ? 'Month season support' : null, status.tongGen ? `Rooted in ${status.rootBranches.join(', ')}` : null].filter(Boolean).join(', ');
+            const tagText = currentLang === 'zh' ? `【合化成功 +${SCORE_CONFIG.stemCombine}分】` : `[Transformed +${SCORE_CONFIG.stemCombine} pts] `;
+            const titleText = currentLang === 'zh' ? `${loc.name}（${reasons} → ${elDisp} +${SCORE_CONFIG.stemCombine}）` : `${loc.name} (${reasons} -> ${elDisp} +${SCORE_CONFIG.stemCombine})`;
+            eventItems.push({ html: buildEventHtml('tag-ok', tagText, titleText, loc.plain, loc.effect, loc.advice) });
+          } else {
+            const tagText = currentLang === 'zh' ? `【合而不化 +0分】` : `[Un-transformed +0 pts] `;
+            const titleText = currentLang === 'zh' ? `${loc.name}（未得令且無通根${elDisp}）` : `${loc.name} (No season support or root for ${elDisp})`;
+            const plainFail = currentLang === 'zh' ? `${loc.plain} 但目前缺少足夠的五行環境支撐，尚未轉化成立。` : `${loc.plain} Insufficient seasonal or root support to complete transformation.`;
+            const effectFail = currentLang === 'zh' ? `兩干雖有相合跡象，但力量尚未成功轉化為${elDisp}。` : `Stems connect, but energy has not transformed into ${elDisp}.`;
+            const adviceFail = currentLang === 'zh' ? `目前尚未成化，宜先補強「${elDisp}」相關環境與資源，或靜待流年引動。` : `Not yet transformed; build ${elDisp}-aligned support first or wait for favorable timing.`;
+            eventItems.push({ html: buildEventHtml('tag-fail', tagText, titleText, plainFail, effectFail, adviceFail) });
+          }
+        }
+      });
+
+      const branchPool = [...branches];
+      const handledPairKeys = new Set();
+      const addBranchCombo = (rule, tagZh, tagEn, noteZh, noteEn) => {
+        const loc = rule[currentLang];
+        const tagText = currentLang === 'zh' ? tagZh : tagEn;
+        const extra = currentLang === 'zh' ? (noteZh || '') : (noteEn || '');
+        eventItems.push({ html: buildEventHtml('tag-ok', tagText, `${loc.name}${extra}`, loc.plain, loc.effect, loc.advice) });
+      };
+
+      SAN_HUI.forEach(rule => {
+        while (hasSubset(branchPool, rule.branches)) {
+          removeSubset(branchPool, rule.branches);
+          wuxingBreakdown[rule.el].branchCombine += SCORE_CONFIG.sanHui;
+          addBranchCombo(rule, `【三會 +${SCORE_CONFIG.sanHui}分】`, `[Directional +${SCORE_CONFIG.sanHui} pts] `, '（已排除子集重複計分）', ' (subset deduped)');
+        }
+      });
+
+      SAN_HE.forEach(rule => {
+        while (hasSubset(branchPool, rule.branches)) {
+          removeSubset(branchPool, rule.branches);
+          wuxingBreakdown[rule.el].branchCombine += SCORE_CONFIG.sanHe;
+          addBranchCombo(rule, `【三合 +${SCORE_CONFIG.sanHe}分】`, `[Triple Harmony +${SCORE_CONFIG.sanHe} pts] `, '（已排除半合與拱合重複計分）', ' (subset deduped)');
+        }
+      });
+
+      BAN_HE_SHENG.forEach(rule => {
+        while (hasSubset(branchPool, rule.pair)) {
+          removeSubset(branchPool, rule.pair);
+          wuxingBreakdown[rule.el].branchCombine += SCORE_CONFIG.banHeSheng;
+          handledPairKeys.add([...rule.pair].sort().join(''));
+          addBranchCombo(rule, `【半合 +${SCORE_CONFIG.banHeSheng}分】`, `[Half Harmony +${SCORE_CONFIG.banHeSheng} pts] `);
+        }
+      });
+
+      BAN_HE_MU.forEach(rule => {
+        while (hasSubset(branchPool, rule.pair)) {
+          removeSubset(branchPool, rule.pair);
+          wuxingBreakdown[rule.el].branchCombine += SCORE_CONFIG.banHeMu;
+          handledPairKeys.add([...rule.pair].sort().join(''));
+          addBranchCombo(rule, `【半合 +${SCORE_CONFIG.banHeMu}分】`, `[Half Harmony +${SCORE_CONFIG.banHeMu} pts] `);
+        }
+      });
+
+      GONG_HE.forEach(rule => {
+        const key = [...rule.pair].sort().join('');
+        while (!handledPairKeys.has(key) && !branches.includes(rule.mid) && hasSubset(branchPool, rule.pair)) {
+          removeSubset(branchPool, rule.pair);
+          wuxingBreakdown[rule.el].branchCombine += SCORE_CONFIG.gongHe;
+          handledPairKeys.add(key);
+          addBranchCombo(rule, `【拱合 +${SCORE_CONFIG.gongHe}分】`, `[Arched Harmony +${SCORE_CONFIG.gongHe} pts] `, `（缺中神「${rule.mid}」）`, ` (missing ${rule.mid})`);
+        }
+      });
+
+      LIU_HE.forEach(rule => {
+        const key = [...rule.pair].sort().join('');
+        while (!handledPairKeys.has(key) && hasSubset(branchPool, rule.pair)) {
+          removeSubset(branchPool, rule.pair);
+          wuxingBreakdown[rule.el].branchCombine += SCORE_CONFIG.liuHe;
+          handledPairKeys.add(key);
+          const elDisp = formatElement(rule.el);
+          addBranchCombo(rule, `【六合 +${SCORE_CONFIG.liuHe}分】`, `[Six Harmony +${SCORE_CONFIG.liuHe} pts] `, `（${elDisp} +${SCORE_CONFIG.liuHe}）`, ` (${elDisp} +${SCORE_CONFIG.liuHe})`);
+        }
+      });
+
+      AN_HE.forEach(rule => {
+        const key = [...rule.pair].sort().join('');
+        while (!handledPairKeys.has(key) && hasSubset(branchPool, rule.pair)) {
+          removeSubset(branchPool, rule.pair);
+          wuxingBreakdown[rule.el].branchCombine += SCORE_CONFIG.anHe;
+          handledPairKeys.add(key);
+          const elDisp = formatElement(rule.el);
+          addBranchCombo(rule, `【暗合 +${SCORE_CONFIG.anHe}分】`, `[Hidden Harmony +${SCORE_CONFIG.anHe} pts] `, `（${elDisp} +${SCORE_CONFIG.anHe}）`, ` (${elDisp} +${SCORE_CONFIG.anHe})`);
+        }
+      });
+
+      LIU_CHONG.forEach(rule => {
+        if (hasSubset(branches, rule.pair)) {
+          const loc = rule[currentLang];
+          const tagText = currentLang === 'zh' ? '【沖・不改動五行總分】' : '[Clash · Score Unchanged] ';
+          eventItems.push({ html: buildEventHtml('tag-warn', tagText, loc.name, loc.plain, loc.effect, loc.advice) });
+        }
+      });
+
+      const matchedXingNames = new Set();
+      XING_RULES.forEach(rule => {
+        if (rule.set && hasSubset(branches, rule.set)) {
+          matchedXingNames.add(rule.zh.name);
+          const loc = rule[currentLang];
+          const tagText = currentLang === 'zh' ? `【${rule.type}・不改動五行總分】` : `[Punishment · Score Unchanged] `;
+          eventItems.push({ html: buildEventHtml('tag-warn', tagText, loc.name, loc.plain, loc.effect, loc.advice) });
+        }
+      });
+
+      XING_RULES.forEach(rule => {
+        if (rule.pair && hasSubset(branches, rule.pair)) {
+          const isSubOfThree = [...matchedXingNames].some(n =>
+            (n.includes('寅巳申') && rule.pair.every(x => ['寅', '巳', '申'].includes(x))) ||
+            (n.includes('丑戌未') && rule.pair.every(x => ['丑', '戌', '未'].includes(x)))
+          );
+          if (!isSubOfThree) {
+            const loc = rule[currentLang];
+            const tagText = currentLang === 'zh' ? `【${rule.type}・不改動五行總分】` : `[Punishment · Score Unchanged] `;
+            eventItems.push({ html: buildEventHtml('tag-warn', tagText, loc.name, loc.plain, loc.effect, loc.advice) });
+          }
+        }
+      });
+
+      XING_RULES.forEach(rule => {
+        if (rule.single) {
+          const count = branches.filter(b => b === rule.single).length;
+          if (count >= 2) {
+            const loc = rule[currentLang];
+            const tagText = currentLang === 'zh' ? `【${rule.type}・不改動五行總分】` : `[Self-Punishment · Score Unchanged] `;
+            const cntSuffix = currentLang === 'zh' ? `（出現 ${count} 次）` : ` (${count}x)`;
+            eventItems.push({ html: buildEventHtml('tag-warn', tagText, `${loc.name}${cntSuffix}`, loc.plain, loc.effect, loc.advice) });
+          }
+        }
+      });
+
+      LIU_HAI.forEach(rule => {
+        if (hasSubset(branches, rule.pair)) {
+          const loc = rule[currentLang];
+          const tagText = currentLang === 'zh' ? '【害・不改動五行總分】' : '[Harm · Score Unchanged] ';
+          eventItems.push({ html: buildEventHtml('tag-warn', tagText, loc.name, loc.plain, loc.effect, loc.advice) });
+        }
+      });
+
+      LIU_PO.forEach(rule => {
+        if (hasSubset(branches, rule.pair)) {
+          const loc = rule[currentLang];
+          const tagText = currentLang === 'zh' ? '【破・不改動五行總分】' : '[Break · Score Unchanged] ';
+          eventItems.push({ html: buildEventHtml('tag-warn', tagText, loc.name, loc.plain, loc.effect, loc.advice) });
+        }
+      });
+
+      const wuxingTotals = ELEMENTS.map(el => {
+        const b = wuxingBreakdown[el];
+        return b.gan + b.canggan + b.stemCombine + b.branchCombine;
+      });
+      return { wuxingBreakdown, wuxingTotals, shishenStats, eventItems };
+    }
+
+    function getWuxingLevelInfo(score, scaleMultiplier = 1) {
+      const L = t();
+      const weakMax = Math.round(WUXING_THRESHOLD.weakMax * scaleMultiplier);
+      const strongMin = Math.round(WUXING_THRESHOLD.strongMin * scaleMultiplier);
+      if (score <= weakMax) return { key: 'weak', label: L.wxLevel.weak, pillClass: 'level-weak', noteKey: 'weakNote' };
+      if (score >= strongMin) return { key: 'strong', label: L.wxLevel.strong, pillClass: 'level-strong', noteKey: 'strongNote' };
+      return { key: 'medium', label: L.wxLevel.medium, pillClass: 'level-mid', noteKey: 'midNote' };
+    }
+
+    function renderWuxingGuide(containerId, breakdown, sortMode) {
+      const container = document.getElementById(containerId);
+      const L = t();
+      const items = ELEMENTS.map((el, order) => {
+        const b = breakdown[el];
+        return { el, total: b.gan + b.canggan + b.stemCombine + b.branchCombine, order };
+      });
+      if (sortMode === 'desc') items.sort((a, b) => (b.total - a.total) || (a.order - b.order));
+      else if (sortMode === 'asc') items.sort((a, b) => (a.total - b.total) || (a.order - b.order));
+
+      container.innerHTML = items.map(({ el, total }) => {
+        const info = WUXING_INFO[el][currentLang];
+        const lv = getWuxingLevelInfo(total, 1);
+        const adviceText = WUXING_ACTION_TIPS[el][currentLang][lv.key];
+        const scoreText = currentLang === 'zh' ? `${total}分` : `${total} pts`;
+        return `
+          <div class="wuxing-card">
+            <div class="wuxing-card-top">
+              <span class="wuxing-card-title">${formatElement(el)}（${scoreText}）</span>
+              <span class="level-pill ${lv.pillClass}">${lv.label}</span>
+            </div>
+            <p><b>${L.strengthPrefix}</b>${info[lv.noteKey]}</p>
+            <p><b>${L.plainPrefix}</b>${info.plain}</p>
+            <p><b>${L.effectPrefix}</b>${info.effect}</p>
+            <p style="margin-top:6px; color:#1e3a8a;"><b>${L.wxAdvicePrefix}</b>${adviceText}</p>
+          </div>`;
+      }).join('');
+    }
+
+    function renderPillars(pillars, dayGan) {
+      const el = document.getElementById('pillars-view');
+      const L = t();
+      el.innerHTML = pillars.map((p, idx) => {
+        const ss = idx === 2 ? L.dayMasterSelf : formatShishen(getShishen(dayGan, p.gan));
+        return `
+          <div class="pillar">
+            <div class="label">${formatPillarLabel(p.label)}</div>
+            <div class="gz">${p.gan}${p.zhi}</div>
+            <div class="sub">${formatElement(STEM_META[p.gan].el)} / ${formatElement(BRANCH_META[p.zhi].el)}</div>
+            <div class="shishen-badge">${ss}</div>
+          </div>`;
+      }).join('');
+    }
+
+    function renderEvents(ulId, items) {
+      const ul = document.getElementById(ulId);
+      if (items.length === 0) {
+        ul.innerHTML = `<li>${t().noEvents}</li>`;
+        return;
+      }
+      ul.innerHTML = items.map(i => `<li>${i.html}</li>`).join('');
+    }
+
+    function switchWuxingChart(type) {
+      wuxingChartType = type;
+      document.getElementById('btn-wuxing-bar').classList.toggle('active', type === 'bar');
+      document.getElementById('btn-wuxing-radar').classList.toggle('active', type === 'radar');
+      if (latestBaseMetrics) renderWuxingChartInstance(latestBaseMetrics.wuxingTotals);
+    }
+
+    function renderWuxingChartInstance(totals) {
+      const ctx = document.getElementById('wuxing-chart').getContext('2d');
+      const L = t();
+      if (wuxingChart) wuxingChart.destroy();
+      wuxingChart = new Chart(ctx, {
+        type: wuxingChartType,
+        data: {
+          labels: ELEMENTS.map(formatElement),
+          datasets: [{
+            label: L.wxChartLabel,
+            data: totals,
+            backgroundColor: wuxingChartType === 'bar'
+              ? ['#10b981', '#ef4444', '#d97706', '#6b7280', '#3b82f6']
+              : 'rgba(37, 99, 235, 0.25)',
+            borderColor: wuxingChartType === 'bar'
+              ? ['#059669', '#dc2626', '#b45309', '#4b5563', '#2563eb']
+              : '#2563eb',
+            borderWidth: 2
+          }]
+        },
+        options: {
+          responsive: true,
+          plugins: { legend: { display: wuxingChartType === 'radar' } },
+          scales: wuxingChartType === 'bar' ? { y: { beginAtZero: true } } : {}
+        }
+      });
+    }
+
+    function switchWuxingGuideSort(mode) {
+      wuxingGuideSortMode = mode;
+      document.getElementById('btn-wx-sort-default').classList.toggle('active', mode === 'default');
+      document.getElementById('btn-wx-sort-desc').classList.toggle('active', mode === 'desc');
+      document.getElementById('btn-wx-sort-asc').classList.toggle('active', mode === 'asc');
+      if (latestBaseMetrics) renderWuxingGuide('wuxing-guide-grid', latestBaseMetrics.wuxingBreakdown, wuxingGuideSortMode);
+    }
+
+    function switchGender(gender) {
+      genderValue = gender;
+      document.getElementById('btn-gender-male').classList.toggle('active', gender === 1);
+      document.getElementById('btn-gender-female').classList.toggle('active', gender === 0);
+      selectedDayunIndex = 0;
+      renderDayunListAndCombined();
+    }
+
+    function selectDayun(idx) {
+      selectedDayunIndex = idx;
+      const dy = latestFormalDaYuns[idx];
+      if (dy) {
+        const yStart = dy.getStartYear(), yEnd = dy.getEndYear();
+        const curDate = document.getElementById('target-date-input').value || '2026-12-08';
+        const parts = curDate.split('-');
+        const curYear = Number(parts[0]);
+        if (curYear < yStart || curYear > yEnd) {
+          document.getElementById('target-date-input').value = `${yStart}-${parts[1] || '06'}-${parts[2] || '15'}`;
+        }
+      }
+      document.querySelectorAll('#dayun-list .dayun-card').forEach((c, i) => c.classList.toggle('active', i === selectedDayunIndex));
+      runCombinedAnalysis();
+    }
+
+    function onCalendarOrHourChange() {
+      const curDate = document.getElementById('target-date-input').value;
+      if (curDate && latestFormalDaYuns.length > 0) {
+        const yr = Number(curDate.split('-')[0]);
+        const matchIdx = latestFormalDaYuns.findIndex(dy => yr >= dy.getStartYear() && yr <= dy.getEndYear());
+        if (matchIdx !== -1 && matchIdx !== selectedDayunIndex) {
+          selectedDayunIndex = matchIdx;
+          document.querySelectorAll('#dayun-list .dayun-card').forEach((c, i) => c.classList.toggle('active', i === selectedDayunIndex));
+        }
+      }
+      runCombinedAnalysis();
+    }
+
+    function jumpToNowCombined() {
+      const now = new Date();
+      const y = now.getFullYear();
+      const m = String(now.getMonth() + 1).padStart(2, '0');
+      const d = String(now.getDate()).padStart(2, '0');
+      document.getElementById('target-date-input').value = `${y}-${m}-${d}`;
+      const hr = now.getHours();
+      let matchedOpt = SHI_CHEN_OPTIONS[0].hour;
+      if (hr === 0) matchedOpt = 0;
+      else if (hr === 23) matchedOpt = 23;
+      else matchedOpt = Math.floor((hr + 1) / 2) * 2;
+      document.getElementById('target-hour-select').value = String(matchedOpt);
+      onCalendarOrHourChange();
+    }
+
+    function renderDayunListAndCombined(preserveSelection = false) {
+      if (!latestEightChar || !latestDayGan) return;
+      const L = t();
+      const yun = latestEightChar.getYun(genderValue);
+      document.getElementById('dayun-summary').innerHTML = `
+        <div><b>${L.dyGenderLabel}</b>${genderValue === 1 ? L.male : L.female}</div>
+        <div><b>${L.dyDirLabel}</b>${yun.isForward() ? L.forward : L.backward}</div>
+        <div><b>${L.dyStartAgeLabel}</b>${L.dyStartAgeText(yun.getStartYear(), yun.getStartSolar().getYear())}</div>
+        <div style="color:#2563eb;"><b>${L.dyHint}</b></div>`;
+
+      latestFormalDaYuns = yun.getDaYun().slice(1, 9);
+      if (!preserveSelection) {
+        const curDate = document.getElementById('target-date-input').value || '2026-12-08';
+        const targetYr = Number(curDate.split('-')[0]);
+        const autoIdx = latestFormalDaYuns.findIndex(dy => targetYr >= dy.getStartYear() && targetYr <= dy.getEndYear());
+        if (autoIdx !== -1) selectedDayunIndex = autoIdx;
+        else if (selectedDayunIndex >= latestFormalDaYuns.length) selectedDayunIndex = 0;
+      } else if (selectedDayunIndex >= latestFormalDaYuns.length) {
+        selectedDayunIndex = 0;
+      }
+
+      const refYear = new Date().getFullYear();
+      document.getElementById('dayun-list').innerHTML = latestFormalDaYuns.map((dy, idx) => {
+        const gz = dy.getGanZhi() || '';
+        const gan = gz.charAt(0), zhi = gz.charAt(1);
+        const ganEl = STEM_META[gan] ? formatElement(STEM_META[gan].el) : '';
+        const zhiEl = BRANCH_META[zhi] ? formatElement(BRANCH_META[zhi].el) : '';
+        const ss = STEM_META[gan] ? formatShishen(getShishen(latestDayGan, gan)) : '';
+        const isCurrent = refYear >= dy.getStartYear() && refYear <= dy.getEndYear();
+        return `
+          <div class="dayun-card ${idx === selectedDayunIndex ? 'active' : ''}" onclick="selectDayun(${idx})">
+            ${isCurrent ? `<div class="current-pill">${L.currentLuckBadge}</div>` : ''}
+            <div class="dayun-step">${L.dyStepPrefix(idx)}</div>
+            <div class="dayun-gz">${gz}</div>
+            <div class="dayun-age">${L.dyAgeRange(dy.getStartAge(), dy.getEndAge())}</div>
+            <div class="dayun-year">${L.dyYearRange(dy.getStartYear(), dy.getEndYear())}</div>
+            <div class="dayun-el">${ganEl} / ${zhiEl}${ss ? `（${ss}）` : ''}</div>
+          </div>`;
+      }).join('');
+      runCombinedAnalysis();
+    }
+
+    function renderStarsHtml(stars) {
+      const clamped = Math.max(0, Math.min(5, Number(stars) || 0));
+      const fullCount = Math.floor(clamped);
+      const hasHalf = (clamped - fullCount) >= 0.5;
+      let out = '';
+      for (let i = 1; i <= 5; i++) {
+        if (i <= fullCount) out += '<span>★</span>';
+        else if (i === fullCount + 1 && hasHalf) out += '<span>⯪</span>';
+        else out += '<span class="star-empty">☆</span>';
+      }
+      return out;
+    }
+
+    function scoreToFiveStars(rawScore) {
+      const normalized = (rawScore - 20) / 65;
+      const stars = 1.5 + Math.max(0, Math.min(1, normalized)) * 3.5;
+      return Math.round(stars * 2) / 2;
+    }
+
+    function computeFortuneRatings(combMetrics, eventItems) {
+      const L = t();
+      const wxTotals = combMetrics.wuxingTotals;
+      const ss = combMetrics.shishenStats;
+      const sumWx = wxTotals.reduce((a, b) => a + b, 0) || 1;
+      const meanWx = sumWx / 5;
+      const avgDev = wxTotals.reduce((acc, v) => acc + Math.abs(v - meanWx), 0) / 5;
+      const balanceBonus = Math.max(0, 22 - avgDev * 0.8);
+
+      const clashCount = eventItems.filter(it =>
+        it.html.includes('【沖') || it.html.includes('【刑') || it.html.includes('【害') || it.html.includes('【破') ||
+        it.html.includes('[Clash') || it.html.includes('[Punishment') || it.html.includes('[Harm') || it.html.includes('[Break')
+      ).length;
+      const harmonyCount = eventItems.filter(it =>
+        it.html.includes('【合化成功') || it.html.includes('【三會') || it.html.includes('【三合') || it.html.includes('【半合') || it.html.includes('【六合') ||
+        it.html.includes('[Transformed') || it.html.includes('[Directional') || it.html.includes('[Triple Harmony') || it.html.includes('[Half Harmony') || it.html.includes('[Six Harmony')
+      ).length;
+
+      const clashPenalty = clashCount * 4.5;
+      const harmonyBonus = harmonyCount * 3.5;
+
+      const zhengCai = ss['正財'].score;
+      const pianCai = ss['偏財'].score;
+      const caiScore = zhengCai + pianCai;
+      const zhengGuan = ss['正官'].score;
+      const qiSha = ss['七殺'].score;
+      const guanShaScore = zhengGuan + qiSha;
+      const zhengYin = ss['正印'].score;
+      const pianYin = ss['偏印'].score;
+      const yinScore = zhengYin + pianYin;
+      const shiScore = ss['食神'].score;
+      const shangScore = ss['傷官'].score;
+      const biJian = ss['比肩'].score;
+      const jieCai = ss['劫財'].score;
+      const biJieScore = biJian + jieCai;
+
+      const woodScore = wxTotals[0] || 0;
+      const fireScore = wxTotals[1] || 0;
+      const earthScore = wxTotals[2] || 0;
+      const metalScore = wxTotals[3] || 0;
+      const waterScore = wxTotals[4] || 0;
+
+      const genderLoveBonus = genderValue === 1
+        ? caiScore * 0.36 + guanShaScore * 0.24
+        : guanShaScore * 0.36 + caiScore * 0.24;
+
+      const rawMap = {
+        overall: 36 + balanceBonus + harmonyBonus - clashPenalty,
+        love: 34 + genderLoveBonus + (shiScore + zhengYin) * 0.14 + harmonyBonus * 0.7 - clashPenalty * 0.75,
+        career: 35 + (guanShaScore + yinScore) * 0.34 + (biJian + shiScore) * 0.14 + harmonyBonus * 0.65 - clashPenalty * 0.65,
+        wealth: 34 + caiScore * 0.55 + (shiScore + shangScore + jieCai) * 0.18 + harmonyBonus * 0.65 - clashPenalty * 0.7,
+        benefactor: 33 + (zhengYin * 0.45 + pianYin * 0.3 + zhengGuan * 0.25 + harmonyBonus * 0.85 - clashPenalty * 0.45),
+        elder: 33 + (zhengYin * 0.5 + pianYin * 0.22 + earthScore * 0.14 + harmonyBonus * 0.65 - clashPenalty * 0.5),
+        friction: 26 + (shangScore * 0.45 + jieCai * 0.38 + qiSha * 0.32 + clashCount * 7.5 - harmonyBonus * 0.65),
+        popularity: 33 + (biJieScore * 0.36 + shiScore * 0.24 + pianCai * 0.2 + harmonyBonus * 0.75 - clashPenalty * 0.55),
+        peach: 32 + (genderValue === 1 ? (pianCai * 0.42 + zhengCai * 0.22 + shiScore * 0.2) : (qiSha * 0.42 + zhengGuan * 0.24 + shangScore * 0.18)) + fireScore * 0.12 + harmonyBonus * 0.55 - clashPenalty * 0.45,
+        directWealth: 34 + (zhengCai * 0.68 + shiScore * 0.22 + earthScore * 0.14 + harmonyBonus * 0.55 - jieCai * 0.22 - clashPenalty * 0.55),
+        indirectWealth: 32 + (pianCai * 0.68 + shangScore * 0.24 + jieCai * 0.16 + waterScore * 0.12 + harmonyBonus * 0.6 - clashPenalty * 0.65),
+        spending: 26 + (jieCai * 0.45 + pianCai * 0.3 + shiScore * 0.25 + shangScore * 0.2 + fireScore * 0.15 + clashCount * 4.5 - zhengCai * 0.18),
+        decision: 34 + (pianYin * 0.35 + zhengYin * 0.22 + metalScore * 0.22 + waterScore * 0.16 + balanceBonus * 0.55 - clashPenalty * 0.75),
+        health: 35 + balanceBonus * 0.95 + (zhengYin * 0.18 + shiScore * 0.15 - qiSha * 0.16 - clashPenalty * 0.8),
+        emotion: 35 + balanceBonus * 0.85 + (zhengYin * 0.2 + shiScore * 0.18 - shangScore * 0.24 - qiSha * 0.22 - clashPenalty * 0.85),
+        study: 34 + (zhengYin * 0.46 + pianYin * 0.36 + shiScore * 0.2 + woodScore * 0.14 + waterScore * 0.14 - clashPenalty * 0.45),
+        travel: 34 + (pianCai * 0.22 + jieCai * 0.2 + qiSha * 0.2 + woodScore * 0.14 + waterScore * 0.16 + clashCount * 3.8),
+        action: 34 + (qiSha * 0.42 + jieCai * 0.32 + shangScore * 0.26 + biJian * 0.2 + fireScore * 0.18 - yinScore * 0.12 - clashPenalty * 0.45)
+      };
+
+      const starsMap = {};
+      Object.keys(rawMap).forEach(k => { starsMap[k] = scoreToFiveStars(rawMap[k]); });
+
+      const buildReason = (key, st) => {
+        const sStr = st.toFixed(1);
+        if (currentLang === 'zh') {
+          if (key === 'overall') {
+            const balDesc = avgDev <= 14 ? '五行分佈較為均衡' : avgDev <= 24 ? '五行強弱略有起伏' : '五行強弱落差較明顯';
+            const interDesc = harmonyCount > clashCount ? '會合助力多於刑沖干擾' : clashCount > harmonyCount ? '刑沖害破干擾多於會合助力' : '會合與刑沖力量互見';
+            return `<b>十神與格局依據：</b>日主連動<b>印星（${yinScore}分）、比劫（${biJieScore}分）、食傷（${shiScore + shangScore}分）、財星（${caiScore}分）、官殺（${guanShaScore}分）</b>，${balDesc}且${interDesc}，故整體運勢評為 ${sStr} 星。`;
+          }
+          if (key === 'love') {
+            const genderRef = genderValue === 1 ? `男看財星（正財 ${zhengCai} 分、偏財 ${pianCai} 分，合計 ${caiScore} 分）` : `女看官殺（正官 ${zhengGuan} 分、七殺 ${qiSha} 分，合計 ${guanShaScore} 分）`;
+            return `<b>十神與性別依據：</b>感情以<b>${genderRef}</b>為主軸，輔以<b>食神（${shiScore}分）</b>與<b>正印（${zhengYin}分）</b>互動緩衝（${clashCount} 組刑沖害破），故愛情運勢評為 ${sStr} 星。<br><span style="font-size:0.78rem; color:#1d4ed8;">※ 判讀規則：男看財星（正財、偏財）；女看官殺（正官、七殺）。</span>`;
+          }
+          if (key === 'career') return `<b>十神依據：</b>事業動能結合<b>官殺（正官 ${zhengGuan}、七殺 ${qiSha}，共 ${guanShaScore} 分）</b>、<b>印星（正印 ${zhengYin}、偏印 ${pianYin}，共 ${yinScore} 分）</b>與<b>比肩（${biJian}）、食神（${shiScore}）</b>發揮，故事業運勢評為 ${sStr} 星。`;
+          if (key === 'wealth') return `<b>十神依據：</b>財運由<b>財星（正財 ${zhengCai}、偏財 ${pianCai}，共 ${caiScore} 分）</b>與<b>食神（${shiScore}）、傷官（${shangScore}）、劫財（${jieCai}）</b>生財流轉決定，故財運運勢評為 ${sStr} 星。`;
+          if (key === 'benefactor') return `<b>十神依據：</b>貴人助力看<b>正印（${zhengYin}分）、偏印（${pianYin}分）</b>庇護與<b>正官（${zhengGuan}分）</b>規範提攜，並搭配 ${harmonyCount} 組會合助力與 ${clashCount} 組刑沖干擾，故貴人運評為 ${sStr} 星。`;
+          if (key === 'elder') return `<b>十神依據：</b>長輩與前輩緣分看<b>正印（${zhengYin}分）</b>溫和滋養、<b>偏印（${pianYin}分）</b>與<b>土氣（${earthScore}分）</b>承載穩重度，故長輩運評為 ${sStr} 星。`;
+          if (key === 'friction') return `<b>十神與刑沖依據：</b>口舌是非看<b>傷官（${shangScore}分）</b>銳利表達、<b>劫財（${jieCai}分）</b>競爭拉扯、<b>七殺（${qiSha}分）</b>張力及 ${clashCount} 組刑沖害破干擾，故是非運評為 ${sStr} 星（星數越高干擾越強）。`;
+          if (key === 'popularity') return `<b>十神依據：</b>人緣社交由<b>比肩（${biJian}分）、劫財（${jieCai}分）</b>同輩互動、<b>食神（${shiScore}分）</b>親和力與<b>偏財（${pianCai}分）</b>交際活絡度支撐，故人緣運評為 ${sStr} 星。`;
+          if (key === 'peach') {
+            const gHint = genderValue === 1 ? `男看偏財（${pianCai}分）、正財（${zhengCai}分）與食神（${shiScore}分）` : `女看七殺（${qiSha}分）、正官（${zhengGuan}分）與傷官（${shangScore}分）`;
+            return `<b>十神依據：</b>桃花魅力結合<b>${gHint}</b>及<b>火氣（${fireScore}分）</b>熱度，故桃花運評為 ${sStr} 星。`;
+          }
+          if (key === 'directWealth') return `<b>十神依據：</b>正財穩定度看<b>正財（${zhengCai}分）</b>本位、<b>食神（${shiScore}分）</b>穩健生財與<b>土氣（${earthScore}分）</b>累積，並留意<b>劫財（${jieCai}分）</b>分流，故正財運評為 ${sStr} 星。`;
+          if (key === 'indirectWealth') return `<b>十神依據：</b>偏財機會看<b>偏財（${pianCai}分）</b>流動財星、<b>傷官（${shangScore}分）</b>突破變現、<b>劫財（${jieCai}分）</b>與<b>水氣（${waterScore}分）</b>靈活度，故偏財運評為 ${sStr} 星。`;
+          if (key === 'spending') return `<b>十神依據：</b>花費指數受<b>劫財（${jieCai}分）</b>開銷、<b>偏財（${pianCai}分）</b>應酬、<b>食神傷官（${shiScore + shangScore}分）</b>享樂與<b>火氣（${fireScore}分）</b>衝動影響，故花費指數評為 ${sStr} 星（星數越高支出壓力越大）。`;
+          if (key === 'decision') return `<b>十神與五行依據：</b>決策清晰度看<b>偏印（${pianYin}分）、正印（${zhengYin}分）</b>思辨、<b>金氣（${metalScore}分）</b>決斷與<b>水氣（${waterScore}分）</b>冷靜，並受五行均衡度與 ${clashCount} 組刑沖影響，故決策運評為 ${sStr} 星。`;
+          if (key === 'health') return `<b>五行與十神依據：</b>健康體力看九柱五行均衡度（平均偏差 ${avgDev.toFixed(1)}）、<b>正印（${zhengYin}分）</b>與<b>食神（${shiScore}分）</b>修復力及刑沖負荷，故健康運評為 ${sStr} 星。`;
+          if (key === 'emotion') return `<b>十神與五行依據：</b>情緒穩定度由五行均衡度、<b>正印（${zhengYin}分）、食神（${shiScore}分）</b>緩衝與<b>傷官（${shangScore}分）、七殺（${qiSha}分）</b>張力及刑沖共同作用，故情緒運評為 ${sStr} 星。`;
+          if (key === 'study') return `<b>十神與五行依據：</b>學習吸收力看<b>正印（${zhengYin}分）、偏印（${pianYin}分）</b>研習、<b>食神（${shiScore}分）</b>融會及<b>木氣（${woodScore}分）、水氣（${waterScore}分）</b>思維延展，故學習運評為 ${sStr} 星。`;
+          if (key === 'travel') return `<b>十神與動態依據：</b>出行走動看<b>偏財（${pianCai}分）、劫財（${jieCai}分）、七殺（${qiSha}分）</b>外務動能、<b>木水（${woodScore + waterScore}分）</b>流動與 ${clashCount} 組刑沖變動，故出行運評為 ${sStr} 星。`;
+          return `<b>十神與五行依據：</b>行動推進力看<b>七殺（${qiSha}分）</b>魄力、<b>劫財（${jieCai}分）、比肩（${biJian}分）</b>衝勁、<b>傷官（${shangScore}分）</b>突破與<b>火氣（${fireScore}分）</b>熱度，故行動運評為 ${sStr} 星。`;
+        }
+
+        if (key === 'overall') {
+          const balDesc = avgDev <= 14 ? 'Five Elements are well balanced' : avgDev <= 24 ? 'Five Elements show mild variance' : 'Five Elements show noticeable spread';
+          const interDesc = harmonyCount > clashCount ? 'harmonies outweigh clashes/harms' : clashCount > harmonyCount ? 'clashes/harms outweigh harmonies' : 'harmonies and clashes are evenly matched';
+          return `<b>Ten-God & Pattern Basis:</b> Day Master interacts with <b>Resource (${yinScore} pts), Peer (${biJieScore} pts), Output (${shiScore + shangScore} pts), Wealth (${caiScore} pts), and Authority (${guanShaScore} pts)</b>; ${balDesc} and ${interDesc}, rating Overall Fortune at ${sStr} stars.`;
+        }
+        if (key === 'love') {
+          const genderRef = genderValue === 1 ? `Male chart looks at Wealth Stars (Direct Wealth ${zhengCai} pts, Indirect Wealth ${pianCai} pts, total ${caiScore} pts)` : `Female chart looks at Authority Stars (Direct Officer ${zhengGuan} pts, Seven Killings ${qiSha} pts, total ${guanShaScore} pts)`;
+          return `<b>Ten-God & Gender Basis:</b> Romance centers on <b>${genderRef}</b>, supported by <b>Eating God (${shiScore} pts)</b> and <b>Direct Resource (${zhengYin} pts)</b> buffering (${clashCount} clashes/harms), rating Love Fortune at ${sStr} stars.<br><span style="font-size:0.78rem; color:#1d4ed8;">* Rule: Male charts evaluate Wealth Stars (Direct/Indirect Wealth); Female charts evaluate Authority Stars (Direct Officer/Seven Killings).</span>`;
+        }
+        if (key === 'career') return `<b>Ten-God Basis:</b> Career momentum combines <b>Authority Stars (Direct Officer ${zhengGuan}, Seven Killings ${qiSha}, total ${guanShaScore} pts)</b>, <b>Resource Stars (Direct Resource ${zhengYin}, Indirect Resource ${pianYin}, total ${yinScore} pts)</b>, and <b>Friend (${biJian}) + Eating God (${shiScore})</b> execution, rating Career Fortune at ${sStr} stars.`;
+        if (key === 'wealth') return `<b>Ten-God Basis:</b> Wealth flow is driven by <b>Wealth Stars (Direct Wealth ${zhengCai}, Indirect Wealth ${pianCai}, total ${caiScore} pts)</b> fueled by <b>Eating God (${shiScore}), Hurting Officer (${shangScore}), and Rob Wealth (${jieCai})</b>, rating Wealth Fortune at ${sStr} stars.`;
+        if (key === 'benefactor') return `<b>Ten-God Basis:</b> Benefactor support reflects <b>Direct Resource (${zhengYin} pts) & Indirect Resource (${pianYin} pts)</b> backing plus <b>Direct Officer (${zhengGuan} pts)</b> sponsorship, alongside ${harmonyCount} harmonies vs ${clashCount} clashes, rating Benefactor Luck at ${sStr} stars.`;
+        if (key === 'elder') return `<b>Ten-God Basis:</b> Rapport with elders/seniors stems from <b>Direct Resource (${zhengYin} pts)</b> care, <b>Indirect Resource (${pianYin} pts)</b>, and <b>Earth (${earthScore} pts)</b> steadiness, rating Elder Luck at ${sStr} stars.`;
+        if (key === 'friction') return `<b>Ten-God & Clash Basis:</b> Friction and gossip risk reflects sharp <b>Hurting Officer (${shangScore} pts)</b> expression, <b>Rob Wealth (${jieCai} pts)</b> rivalry, <b>Seven Killings (${qiSha} pts)</b> tension, and ${clashCount} clashes/harms, rating Friction at ${sStr} stars (higher stars = stronger interference).`;
+        if (key === 'popularity') return `<b>Ten-God Basis:</b> Social rapport is supported by <b>Friend (${biJian} pts) & Rob Wealth (${jieCai} pts)</b> peer energy, <b>Eating God (${shiScore} pts)</b> warmth, and <b>Indirect Wealth (${pianCai} pts)</b> sociability, rating Social Rapport at ${sStr} stars.`;
+        if (key === 'peach') {
+          const gHint = genderValue === 1 ? `Male chart checks Indirect Wealth (${pianCai} pts), Direct Wealth (${zhengCai} pts), and Eating God (${shiScore} pts)` : `Female chart checks Seven Killings (${qiSha} pts), Direct Officer (${zhengGuan} pts), and Hurting Officer (${shangScore} pts)`;
+          return `<b>Ten-God Basis:</b> Romance & charm combines <b>${gHint}</b> with <b>Fire (${fireScore} pts)</b> radiance, rating Romance & Charm at ${sStr} stars.`;
+        }
+        if (key === 'directWealth') return `<b>Ten-God Basis:</b> Core income stability reflects <b>Direct Wealth (${zhengCai} pts)</b>, steady <b>Eating God (${shiScore} pts)</b> generation, and <b>Earth (${earthScore} pts)</b> accumulation, moderated by <b>Rob Wealth (${jieCai} pts)</b> outflow, rating Direct Wealth at ${sStr} stars.`;
+        if (key === 'indirectWealth') return `<b>Ten-God Basis:</b> Opportunistic wealth reflects liquid <b>Indirect Wealth (${pianCai} pts)</b>, <b>Hurting Officer (${shangScore} pts)</b> innovation, <b>Rob Wealth (${jieCai} pts)</b>, and <b>Water (${waterScore} pts)</b> agility, rating Indirect Wealth at ${sStr} stars.`;
+        if (key === 'spending') return `<b>Ten-God Basis:</b> Spending pressure is driven by <b>Rob Wealth (${jieCai} pts)</b> outflows, <b>Indirect Wealth (${pianCai} pts)</b> socializing, <b>Output Stars (${shiScore + shangScore} pts)</b> leisure, and <b>Fire (${fireScore} pts)</b> impulse, rating Spending Index at ${sStr} stars (higher stars = higher spending pressure).`;
+        if (key === 'decision') return `<b>Ten-God & Element Basis:</b> Decision clarity combines <b>Indirect Resource (${pianYin} pts) & Direct Resource (${zhengYin} pts)</b> analysis with <b>Metal (${metalScore} pts)</b> decisiveness and <b>Water (${waterScore} pts)</b> calm, factoring in element balance and ${clashCount} clashes, rating Decision Luck at ${sStr} stars.`;
+        if (key === 'health') return `<b>Element & Ten-God Basis:</b> Physical vitality reflects 9-pillar element balance (avg deviation ${avgDev.toFixed(1)}), <b>Direct Resource (${zhengYin} pts) & Eating God (${shiScore} pts)</b> recovery, and clash load, rating Health Fortune at ${sStr} stars.`;
+        if (key === 'emotion') return `<b>Ten-God & Element Basis:</b> Emotional steadiness balances element equilibrium and <b>Direct Resource (${zhengYin} pts) + Eating God (${shiScore} pts)</b> buffering against <b>Hurting Officer (${shangScore} pts) + Seven Killings (${qiSha} pts)</b> tension and clashes, rating Emotional Fortune at ${sStr} stars.`;
+        if (key === 'study') return `<b>Ten-God & Element Basis:</b> Learning absorption reflects <b>Direct Resource (${zhengYin} pts) & Indirect Resource (${pianYin} pts)</b> study depth, <b>Eating God (${shiScore} pts)</b> synthesis, and <b>Wood (${woodScore} pts) + Water (${waterScore} pts)</b> inquiry, rating Study Fortune at ${sStr} stars.`;
+        if (key === 'travel') return `<b>Ten-God & Motion Basis:</b> Travel and movement reflect <b>Indirect Wealth (${pianCai} pts), Rob Wealth (${jieCai} pts), and Seven Killings (${qiSha} pts)</b> outward activity, <b>Wood + Water (${woodScore + waterScore} pts)</b> mobility, and ${clashCount} dynamic clashes, rating Travel Fortune at ${sStr} stars.`;
+        return `<b>Ten-God & Element Basis:</b> Execution drive combines <b>Seven Killings (${qiSha} pts)</b> grit, <b>Rob Wealth (${jieCai} pts) & Friend (${biJian} pts)</b> momentum, <b>Hurting Officer (${shangScore} pts)</b> breakthrough, and <b>Fire (${fireScore} pts)</b> energy, rating Action Momentum at ${sStr} stars.`;
+      };
+
+      const defs = [
+        { key: 'overall', title: L.fortuneOverall, sumZh: st => st >= 4 ? '九柱能量協調、順勢度高，整體推進阻力較小。' : st >= 3 ? '整體運勢穩健中帶波動，適合按部就班調整節奏。' : '刑沖或五行失衡訊號較明顯，宜重穩守與緩衝。', tipZh: st => st >= 3.5 ? '把握順風窗口推進核心計畫，並留出收尾檢核。' : '重要決策先列利弊清單，避免同時開太多戰線。', sumEn: st => st >= 4 ? 'Strong 9-pillar alignment with smooth forward momentum.' : st >= 3 ? 'Steady overall flow with moderate adjustments needed.' : 'Notable clashes or imbalances; prioritize steadiness and buffers.', tipEn: st => st >= 3.5 ? 'Advance key priorities while keeping clean wrap-up checks.' : 'List pros and cons before big moves; avoid over-extending.' },
+        { key: 'love', title: L.fortuneLove, sumZh: st => st >= 4 ? '感情互動與人緣溫度佳，容易有良性溝通與默契。' : st >= 3 ? '關係平穩務實，重視彼此尊重與日常陪伴。' : '情感張力或溝通摩擦較易出現，需留意語氣與界線。', tipZh: st => st >= 3.5 ? '主動安排高品質相處時間，坦誠分享感受。' : '少猜測、多確認，先同理對方立場再談細節。', sumEn: st => st >= 4 ? 'Warm rapport and smooth emotional connection.' : st >= 3 ? 'Grounded relationship pace supported by everyday care.' : 'Higher emotional tension or friction; watch tone and boundaries.', tipEn: st => st >= 3.5 ? 'Share quality time and communicate openly.' : 'Clarify directly rather than guessing; listen before debating.' },
+        { key: 'career', title: L.fortuneCareer, sumZh: st => st >= 4 ? '官印或執行動能到位，表現舞台與專業認可度高。' : st >= 3 ? '職場節奏平穩，適合落實既有專案與制度優化。' : '任務壓力或變動較多，需強化優先級與跨部門溝通。', tipZh: st => st >= 3.5 ? '承擔關鍵里程碑或跨界協作，放大成果能見度。' : '鎖定 1–2 項核心任務優先完成，避免過度分散。', sumEn: st => st >= 4 ? 'Strong authority/resource drive and clear visibility.' : st >= 3 ? 'Consistent work pace suited for steady execution.' : 'Heavier pressure or shifts; tighten priorities and alignment.', tipEn: st => st >= 3.5 ? 'Own high-impact milestones and showcase clear outcomes.' : 'Focus on top 1–2 priorities and protect focus blocks.' },
+        { key: 'wealth', title: L.fortuneWealth, sumZh: st => st >= 4 ? '財星與食傷生財動能順暢，正財偏財皆有發揮空間。' : st >= 3 ? '收支整體可控，適合穩健儲蓄與理性評估機會。' : '花費或變動變數較高，需嚴格控管預算與風險。', tipZh: st => st >= 3.5 ? '分批鎖定收益並做好資產配置，切忌貪多。' : '先守住現金流與預算底線，高風險標的暫緩。', sumEn: st => st >= 4 ? 'Supportive wealth and output flow for steady and flexible gains.' : st >= 3 ? 'Manageable cash flow; favor disciplined budgeting.' : 'Higher spending or volatility; keep strict risk limits.', tipEn: st => st >= 3.5 ? 'Lock in gains prudently without chasing excess risk.' : 'Protect cash reserves first and hold off on speculative bets.' },
+        { key: 'benefactor', title: L.fortuneBenefactor, sumZh: st => st >= 4 ? '貴人助力明顯，有人願意牽線、提點或協助解套。' : st >= 3 ? '有基本支援與合作照應，需主動開口求助。' : '貴人露面較少或助力受阻，宜靠自身準備與流程推進。', tipZh: st => st >= 3.5 ? '主動向信任的前輩或夥伴請教，善用資源對接。' : '把需求與進度整理清楚再尋求協助，減少來回摸索。', sumEn: st => st >= 4 ? 'Strong benefactor support and timely guidance.' : st >= 3 ? 'Moderate backing available when you ask clearly.' : 'Limited external lift; rely on solid prep and clear steps.', tipEn: st => st >= 3.5 ? 'Reach out to trusted mentors or partners early.' : 'Prepare concise context before asking for help.' },
+        { key: 'elder', title: L.fortuneElder, sumZh: st => st >= 4 ? '與長輩、父母或上司互動融洽，易獲經驗傳承與照顧。' : st >= 3 ? '長輩關係平穩務實，尊重彼此習慣即可順暢。' : '與長輩或前輩在觀念、作息上較易有代溝或摩擦。', tipZh: st => st >= 3.5 ? '多關心長輩近況與生活需求，珍惜經驗分享。' : '先肯定長輩出發點，再溫和說明你的做法與理由。', sumEn: st => st >= 4 ? 'Warm rapport with elders, parents, or seniors.' : st >= 3 ? 'Steady, practical elder dynamics with mutual respect.' : 'Watch for generational or viewpoint friction with elders.', tipEn: st => st >= 3.5 ? 'Check in with elders and value their practical experience.' : 'Acknowledge their intent first before explaining your approach.' },
+        { key: 'friction', title: L.fortuneFriction, sumZh: st => st >= 3.5 ? '是非口舌與摩擦風險偏高，言行與合約細節易被放大。' : st >= 2.5 ? '是非處於中等觀察線，溝通需注意語氣與文字紀錄。' : '是非干擾較低，人際與溝通氛圍相對單純。', tipZh: st => st >= 3 ? '重要溝通留書面紀錄，不參與八卦評論與情緒爭辯。' : '維持低調穩健作風，遇小誤會及時釐清即可。', sumEn: st => st >= 3.5 ? 'Elevated friction/gossip risk; watch wording and contracts.' : st >= 2.5 ? 'Moderate friction level; keep clear written notes.' : 'Low friction risk; communication stays relatively smooth.', tipEn: st => st >= 3 ? 'Document key agreements and avoid gossip or heated debates.' : 'Stay steady and clear up minor misunderstandings promptly.' },
+        { key: 'popularity', title: L.fortunePopularity, sumZh: st => st >= 4 ? '人緣與社交磁場活躍，聚會、合作與群體互動順暢。' : st >= 3 ? '人際互動正常，維持核心圈子即可穩步發展。' : '社交動力較低或圈子較靜，適合精簡社交、專注做事。', tipZh: st => st >= 3.5 ? '適度參與交流與團隊協作，放大正向人脈連結。' : '把精力留給真正合拍的朋友與核心夥伴。', sumEn: st => st >= 4 ? 'Lively social rapport and smooth group/peer interactions.' : st >= 3 ? 'Steady social flow with core ties.' : 'Quieter social pull; favor focused solo work and close friends.', tipEn: st => st >= 3.5 ? 'Join relevant exchanges and build collaborative ties.' : 'Concentrate energy on trusted core relationships.' },
+        { key: 'peach', title: L.fortunePeach, sumZh: st => st >= 4 ? '魅力與吸引力突出，感情互動、異性緣或觀眾緣俱佳。' : st >= 3 ? '個人氣質自然柔和，好感多來自真實互動與陪伴。' : '桃花緣分較淡或重心不在感情，宜把焦點放回自我狀態。', tipZh: st => st >= 3.5 ? '展現自信與真誠，留意感情界線與承諾分寸。' : '先照顧好自身狀態與生活節奏，順其自然不強求。', sumEn: st => st >= 4 ? 'Strong charm, attraction, and romantic/social appeal.' : st >= 3 ? 'Natural appeal built through genuine presence.' : 'Quieter romance pull; focus on self-care and personal goals.', tipEn: st => st >= 3.5 ? 'Show authentic warmth while keeping clear boundaries.' : 'Focus on personal rhythm without forcing romantic outcomes.' },
+        { key: 'directWealth', title: L.fortuneDirectWealth, sumZh: st => st >= 4 ? '正財與穩定收益流暢，踏實付出與制度回報明確。' : st >= 3 ? '正財基礎穩健，按部就班累積即可維持收支平衡。' : '正財累積力道較弱或受分流影響，需強化本業與預算。', tipZh: st => st >= 3.5 ? '鞏固本業核心產出，建立固定儲蓄與長期配置。' : '檢視固定支出與收入結構，穩紮穩打守成。', sumEn: st => st >= 4 ? 'Steady, reliable income and solid practical rewards.' : st >= 3 ? 'Consistent core income; steady savings work well.' : 'Softer core income pull; reinforce baseline budget and output.', tipEn: st => st >= 3.5 ? 'Strengthen core work output and automated savings.' : 'Review recurring expenses and build steady reserves.' },
+        { key: 'indirectWealth', title: L.fortuneIndirectWealth, sumZh: st => st >= 4 ? '偏財與機會財活絡，獎金、副業或靈活變現機會較多。' : st >= 3 ? '偏財有零星機會，適合小額試水溫與審慎評估。' : '偏財波動或機會較少，不宜把希望寄託在投機或橫財。', tipZh: st => st >= 3.5 ? '見好就收、分批鎖利，控管單筆風險上限。' : '避免追高殺低或衝動跟風，先累積本金與技能。', sumEn: st => st >= 4 ? 'Active windfall, side-income, or flexible opportunity flow.' : st >= 3 ? 'Occasional upside; test cautiously with controlled size.' : 'Limited windfall pull; avoid speculative bets.', tipEn: st => st >= 3.5 ? 'Take profits in stages and cap single-position risk.' : 'Skip hype trades and focus on skill and capital buildup.' },
+        { key: 'spending', title: L.fortuneSpending, sumZh: st => st >= 3.5 ? '花費指數偏高，日常開銷、人情或衝動購物容易超支。' : st >= 2.5 ? '花費處於中等水準，需留意零碎支出與應酬開銷。' : '花費指數較低，消費克制、收支紀律較容易守住。', tipZh: st => st >= 3 ? '購物前設 24 小時冷靜期並嚴格執行預算上限。' : '維持良好記帳習慣，可適度把結餘轉入儲蓄。', sumEn: st => st >= 3.5 ? 'Elevated spending pressure; watch impulse or social expenses.' : st >= 2.5 ? 'Moderate spending; keep an eye on small recurring costs.' : 'Controlled spending; easier to stay within budget.', tipEn: st => st >= 3 ? 'Use a 24-hour rule on non-essentials and enforce caps.' : 'Keep tracking habits and direct surplus into savings.' },
+        { key: 'decision', title: L.fortuneDecision, sumZh: st => st >= 4 ? '思緒清晰、判斷精準，適合拍板定案與做重要取捨。' : st >= 3 ? '決策能力尚可，把資訊整理清楚後再做決定最穩。' : '易受干擾或陷入猶豫反覆，重大抉擇宜放慢腳步。', tipZh: st => st >= 3.5 ? '列出關鍵指標與停損條件，果斷執行已定方案。' : '先蒐集客觀數據與他人建議，必要時延後一兩天再拍板。', sumEn: st => st >= 4 ? 'Clear judgment and sharp discernment for key decisions.' : st >= 3 ? 'Solid decision capacity once facts are organized.' : 'Prone to distraction or hesitation; slow down big choices.', tipEn: st => st >= 3.5 ? 'Define clear criteria and exit rules, then execute decisively.' : 'Gather objective facts first and delay major calls if rushed.' },
+        { key: 'health', title: L.fortuneHealth, sumZh: st => st >= 4 ? '體力與身心修復力佳，作息與精力狀態較為充沛。' : st >= 3 ? '健康大體平穩，維持規律作息即可保持良好狀態。' : '體力消耗或作息失衡訊號較明顯，需重視休息與保養。', tipZh: st => st >= 3.5 ? '保持運動與均衡飲食節奏，避免熬夜透支。' : '優先顧好睡眠、喝水與肩頸放鬆，身體有警訊就降速。', sumEn: st => st >= 4 ? 'Good stamina and recovery capacity.' : st >= 3 ? 'Generally steady health; consistent habits keep you well.' : 'Higher fatigue or routine strain; prioritize rest and recovery.', tipEn: st => st >= 3.5 ? 'Maintain regular movement and balanced meals without overdoing it.' : 'Prioritize sleep, hydration, and recovery when tired.' },
+        { key: 'emotion', title: L.fortuneEmotion, sumZh: st => st >= 4 ? '情緒平穩、抗壓度高，能以較從容的心態面對變化。' : st >= 3 ? '情緒起伏可控，偶有小波動但能較快自我調整。' : '情緒波動或內耗較易升高，需刻意留出情緒降溫空間。', tipZh: st => st >= 3.5 ? '保持穩定生活節奏，把正向能量分享給身邊的人。' : '感到煩躁或緊繃時先暫停回應，透過散步或書寫釋放。', sumEn: st => st >= 4 ? 'Calm emotional balance and strong stress resilience.' : st >= 3 ? 'Manageable mood swings with steady self-regulation.' : 'Higher emotional swings or inner drain; build cool-down space.', tipEn: st => st >= 3.5 ? 'Keep steady daily rhythms and share positive energy.' : 'Pause before reacting when tense; reset via walking or journaling.' },
+        { key: 'study', title: L.fortuneStudy, sumZh: st => st >= 4 ? '吸收快、專注度與領悟力佳，適合進修、考證或鑽研新知。' : st >= 3 ? '學習節奏穩健，適合按進度整理筆記與實作練習。' : '專注力較易分散或吸收偏慢，宜拆小單元分段學習。', tipZh: st => st >= 3.5 ? '安排深度學習時段並動手做輸出，效率會非常高。' : '每次專注 25–40 分鐘就好，搭配重點摘要加深記憶。', sumEn: st => st >= 4 ? 'Strong focus, comprehension, and study momentum.' : st >= 3 ? 'Steady learning pace suited for structured notes and practice.' : 'Easier to lose focus; break study into short blocks.', tipEn: st => st >= 3.5 ? 'Block deep-focus time and pair study with hands-on output.' : 'Use 25–40 minute focus blocks with concise summaries.' },
+        { key: 'travel', title: L.fortuneTravel, sumZh: st => st >= 4 ? '出行與走動運順暢，出差、外勤或旅遊容易有好體驗。' : st >= 3 ? '交通與行程大致平順，留出一般緩衝時間即可。' : '行程變數、交通延誤或奔波疲勞機率較高，需多預留時間。', tipZh: st => st >= 3.5 ? '善用外出走動拓展視野與行程，確認票券與路線。' : '提早出門並備妥行程備案，行車與移動注意安全。', sumEn: st => st >= 4 ? 'Smooth travel, errands, or trips with good momentum.' : st >= 3 ? 'Generally smooth transit with standard buffer time.' : 'Higher chance of schedule shifts or transit delays; add buffers.', tipEn: st => st >= 3.5 ? 'Confirm bookings early and enjoy outward movement.' : 'Leave extra buffer time, keep backups, and travel safely.' },
+        { key: 'action', title: L.fortuneAction, sumZh: st => st >= 4 ? '行動力與推進魄力強，適合起跑、攻堅與落地執行。' : st >= 3 ? '執行節奏穩健，按計畫一步步推進就能見效。' : '起步阻力較大或容易停留在規劃階段，需靠小步驟破冰。', tipZh: st => st >= 3.5 ? '把最重要的行動排在優先順序第一順位立刻執行。' : '先做 5 分鐘最小可行動作，打破拖延與觀望。', sumEn: st => st >= 4 ? 'Strong action drive and execution momentum.' : st >= 3 ? 'Steady follow-through when working through a clear plan.' : 'Higher startup friction; break inertia with small first steps.', tipEn: st => st >= 3.5 ? 'Put your highest-impact action first and execute right away.' : 'Start with a 5-minute low-friction step to build momentum.' }
+      ];
+
+      return defs.map(d => {
+        const st = starsMap[d.key];
+        return {
+          key: d.key,
+          title: d.title,
+          stars: st,
+          reason: buildReason(d.key, st),
+          summary: currentLang === 'zh' ? d.sumZh(st) : d.sumEn(st),
+          tip: currentLang === 'zh' ? d.tipZh(st) : d.tipEn(st)
+        };
+      });
+    }
+
+    function renderFortuneSection(combMetrics, eventItems) {
+      const L = t();
+      document.getElementById('comb-fortune-subtitle').textContent = L.fortuneSub;
+      const cards = computeFortuneRatings(combMetrics, eventItems);
+      document.getElementById('comb-fortune-grid').innerHTML = cards.map(c => `
+        <div class="fortune-card">
+          <div class="fortune-card-top">
+            <span class="fortune-title">${c.title}</span>
+            <span class="fortune-stars">${renderStarsHtml(c.stars)}</span>
+          </div>
+          <div class="fortune-score-text">${L.starMaxLabel(c.stars)}</div>
+          <p><b>${L.fortuneSummaryPrefix}</b>${c.summary}</p>
+          <div class="fortune-reason-note">${c.reason}</div>
+          <p style="color:#1e3a8a;"><b>${L.fortuneTipPrefix}</b>${c.tip}</p>
+        </div>`).join('');
+    }
+
+    function getHourlyMetricLabel(key) {
+      const L = t();
+      const map = {
+        overall: L.fortuneOverall, love: L.fortuneLove, career: L.fortuneCareer, wealth: L.fortuneWealth,
+        benefactor: L.fortuneBenefactor, elder: L.fortuneElder, friction: L.fortuneFriction,
+        popularity: L.fortunePopularity, peach: L.fortunePeach, directWealth: L.fortuneDirectWealth,
+        indirectWealth: L.fortuneIndirectWealth, spending: L.fortuneSpending, decision: L.fortuneDecision,
+        health: L.fortuneHealth, emotion: L.fortuneEmotion, study: L.fortuneStudy, travel: L.fortuneTravel,
+        action: L.fortuneAction
+      };
+      return map[key] || key;
+    }
+
+    function selectHourlyMetric(key) {
+      selectedHourlyMetric = key;
+      renderHourlyMetricChips();
+      renderHourlyChartAndDetail();
+    }
+
+    function renderHourlyMetricChips() {
+      const container = document.getElementById('hourly-metric-chips');
+      if (!container) return;
+      container.innerHTML = HOURLY_METRIC_KEYS.map(key => {
+        const isWarn = HOURLY_WARNING_KEYS.has(key);
+        const activeCls = key === selectedHourlyMetric ? 'active' : '';
+        const warnCls = isWarn ? 'warn-chip' : '';
+        return `<button class="hourly-chip ${warnCls} ${activeCls}" onclick="selectHourlyMetric('${key}')">${getHourlyMetricLabel(key)}</button>`;
+      }).join('');
+    }
+
+    function computeAllDayHourlySeries(dy, y, m, day, sect) {
+      const dyGz = dy.getGanZhi() || '';
+      const dyPillar = { label: '大運', gan: dyGz.charAt(0), zhi: dyGz.charAt(1) };
+      return SHI_CHEN_OPTIONS.map(opt => {
+        const targetEc = Solar.fromYmdHms(y, m, day, opt.hour, 15, 0).getLunar().getEightChar();
+        targetEc.setSect(sect);
+        const timePillars = [
+          { label: '流年', gan: targetEc.getYearGan(), zhi: targetEc.getYearZhi() },
+          { label: '流月', gan: targetEc.getMonthGan(), zhi: targetEc.getMonthZhi() },
+          { label: '流日', gan: targetEc.getDayGan(), zhi: targetEc.getDayZhi() },
+          { label: '流時', gan: targetEc.getTimeGan(), zhi: targetEc.getTimeZhi() }
+        ];
+        const ninePillars = [...latestBasePillars, dyPillar, ...timePillars];
+        const combMetrics = computeChartMetrics(ninePillars, latestDayGan, latestMonthBranch);
+        const ratings = computeFortuneRatings(combMetrics, combMetrics.eventItems);
+        const ratingMap = {};
+        ratings.forEach(r => { ratingMap[r.key] = r; });
+        return { opt, hourGz: `${timePillars[3].gan}${timePillars[3].zhi}`, ratingMap };
+      });
+    }
+
+    function renderHourlyChartAndDetail() {
+      if (!latestHourlySeries || latestHourlySeries.length === 0) return;
+      const L = t();
+      document.getElementById('comb-hourly-subtitle').textContent = L.hourlySub;
+      const activeHourVal = Number(document.getElementById('target-hour-select').value);
+      const isWarn = HOURLY_WARNING_KEYS.has(selectedHourlyMetric);
+      const metricLabel = getHourlyMetricLabel(selectedHourlyMetric);
+
+      const labels = latestHourlySeries.map(item => {
+        const shortName = currentLang === 'zh' ? item.opt.zh.split(' ')[0] : item.opt.en.split(' (')[0];
+        return `${shortName} (${item.hourGz})`;
+      });
+      const values = latestHourlySeries.map(item => item.ratingMap[selectedHourlyMetric].stars);
+      const bgColors = latestHourlySeries.map(item => {
+        const isCurrent = item.opt.hour === activeHourVal;
+        if (isCurrent) return isWarn ? '#dc2626' : '#f59e0b';
+        return isWarn ? 'rgba(239, 68, 68, 0.55)' : 'rgba(37, 99, 235, 0.65)';
+      });
+      const borderColors = latestHourlySeries.map(item => {
+        const isCurrent = item.opt.hour === activeHourVal;
+        if (isCurrent) return isWarn ? '#991b1b' : '#b45309';
+        return isWarn ? '#dc2626' : '#1d4ed8';
+      });
+
+      const ctx = document.getElementById('comb-hourly-chart').getContext('2d');
+      if (combHourlyChart) combHourlyChart.destroy();
+      combHourlyChart = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels,
+          datasets: [{
+            label: metricLabel,
+            data: values,
+            backgroundColor: bgColors,
+            borderColor: borderColors,
+            borderWidth: 2,
+            borderRadius: 6
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          onClick: (_, elements) => {
+            if (elements && elements.length > 0) {
+              const idx = elements[0].index;
+              const clickedOpt = latestHourlySeries[idx].opt;
+              document.getElementById('target-hour-select').value = String(clickedOpt.hour);
+              onCalendarOrHourChange();
+            }
+          },
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              callbacks: {
+                title: items => {
+                  const i = items[0].dataIndex;
+                  const entry = latestHourlySeries[i];
+                  const mark = entry.opt.hour === activeHourVal ? (currentLang === 'zh' ? '【目前選定流時】' : ' [Selected Hour]') : '';
+                  return `${entry.opt[currentLang]} · ${entry.hourGz}${mark}`;
+                },
+                label: item => `${metricLabel}：${Number(item.raw).toFixed(1)} / 5.0 ${L.hourlyStarsUnit}`
+              }
+            }
+          },
+          scales: {
+            x: { ticks: { font: { size: 11 } }, grid: { display: false } },
+            y: { min: 0, max: 5, ticks: { stepSize: 1 } }
+          }
+        }
+      });
+
+      const activeEntry = latestHourlySeries.find(it => it.opt.hour === activeHourVal) || latestHourlySeries[0];
+      const rObj = activeEntry.ratingMap[selectedHourlyMetric];
+      const detailEl = document.getElementById('hourly-detail-box');
+      detailEl.className = `hourly-detail-card ${isWarn ? 'warn-card' : ''}`;
+      const selectedTag = currentLang === 'zh'
+        ? `目前檢視時辰：<b>${activeEntry.opt.zh}（流時 ${activeEntry.hourGz}）</b>｜指標：<b>${metricLabel}</b>｜評分：<b>${rObj.stars.toFixed(1)} / 5.0 顆星</b> ${renderStarsHtml(rObj.stars)}`
+        : `Selected Hour: <b>${activeEntry.opt.en} (${activeEntry.hourGz})</b> | Metric: <b>${metricLabel}</b> | Rating: <b>${rObj.stars.toFixed(1)} / 5.0 Stars</b> ${renderStarsHtml(rObj.stars)}`;
+      detailEl.innerHTML = `
+        <div>${selectedTag}</div>
+        <div style="margin-top:4px;"><b>${L.fortuneSummaryPrefix}</b>${rObj.summary}</div>
+        <div style="margin-top:3px; font-size:0.83rem; color:#334155;">${rObj.reason}</div>
+        <div style="margin-top:4px; color:#1e3a8a;"><b>${L.fortuneTipPrefix}</b>${rObj.tip}</div>`;
+    }
+
+    function runCombinedAnalysis() {
+      const dy = latestFormalDaYuns[selectedDayunIndex];
+      const dateVal = document.getElementById('target-date-input').value;
+      const hourVal = Number(document.getElementById('target-hour-select').value);
+      const sect = Number(document.getElementById('sect-select').value);
+      if (!dy || !dateVal || !latestBasePillars || !latestDayGan) return;
+
+      const [y, m, day] = dateVal.split('-').map(Number);
+      if (!y || !m || !day) return;
+
+      const L = t();
+      const dyGz = dy.getGanZhi() || '';
+      const dyPillar = { label: '大運', gan: dyGz.charAt(0), zhi: dyGz.charAt(1) };
+
+      const targetEc = Solar.fromYmdHms(y, m, day, hourVal, 15, 0).getLunar().getEightChar();
+      targetEc.setSect(sect);
+      const timePillars = [
+        { label: '流年', gan: targetEc.getYearGan(), zhi: targetEc.getYearZhi() },
+        { label: '流月', gan: targetEc.getMonthGan(), zhi: targetEc.getMonthZhi() },
+        { label: '流日', gan: targetEc.getDayGan(), zhi: targetEc.getDayZhi() },
+        { label: '流時', gan: targetEc.getTimeGan(), zhi: targetEc.getTimeZhi() }
+      ];
+      const overlayFive = [dyPillar, ...timePillars];
+
+      document.getElementById('combined-five-pillars').innerHTML = overlayFive.map(p => {
+        const ss = formatShishen(getShishen(latestDayGan, p.gan));
+        return `
+          <div class="pillar highlight-pillar">
+            <div class="label">${formatPillarLabel(p.label)}</div>
+            <div class="gz">${p.gan}${p.zhi}</div>
+            <div class="sub">${formatElement(STEM_META[p.gan].el)} / ${formatElement(BRANCH_META[p.zhi].el)}</div>
+            <div class="shishen-badge">${L.againstDayMaster(ss)}</div>
+          </div>`;
+      }).join('');
+
+      const hourOptObj = SHI_CHEN_OPTIONS.find(o => o.hour === hourVal) || SHI_CHEN_OPTIONS[0];
+      document.getElementById('combined-detail-banner').innerHTML = L.combinedBanner(
+        selectedDayunIndex, dyGz, dy.getStartAge(), dy.getEndAge(),
+        y, m, day, hourOptObj[currentLang],
+        `${timePillars[0].gan}${timePillars[0].zhi}`,
+        `${timePillars[1].gan}${timePillars[1].zhi}`,
+        `${timePillars[2].gan}${timePillars[2].zhi}`,
+        `${timePillars[3].gan}${timePillars[3].zhi}`
+      );
+
+      const ninePillars = [...latestBasePillars, ...overlayFive];
+      const combMetrics = computeChartMetrics(ninePillars, latestDayGan, latestMonthBranch);
+      renderFortuneSection(combMetrics, combMetrics.eventItems);
+
+      latestHourlySeries = computeAllDayHourlySeries(dy, y, m, day, sect);
+      renderHourlyMetricChips();
+      renderHourlyChartAndDetail();
+    }
+
+    function applyStaticTranslations() {
+      const L = t();
+      document.getElementById('page-title').textContent = L.pageTitle;
+      document.getElementById('header-main-title').textContent = L.pageTitle;
+      document.getElementById('header-sub-title').textContent = L.headerSub;
+      document.getElementById('sec1-title').textContent = L.sec1;
+      document.getElementById('lbl-dt').textContent = L.lblDt;
+      document.getElementById('lbl-sect').textContent = L.lblSect;
+      document.getElementById('opt-sect-2').textContent = L.optSect2;
+      document.getElementById('opt-sect-1').textContent = L.optSect1;
+      document.getElementById('btn-analyze').textContent = L.btnAnalyze;
+      document.getElementById('sec1-1-title').textContent = L.sec1_1;
+      document.getElementById('btn-wuxing-bar').textContent = L.barChart;
+      document.getElementById('btn-wuxing-radar').textContent = L.radarChart;
+      document.getElementById('lbl-wx-guide').textContent = L.wxGuide;
+      document.querySelectorAll('.lbl-sort').forEach(el => el.textContent = L.sortLabel);
+      document.querySelectorAll('.btn-sort-default').forEach(el => el.textContent = L.sortDefault);
+      document.querySelectorAll('.btn-sort-desc').forEach(el => el.textContent = L.sortDesc);
+      document.querySelectorAll('.btn-sort-asc').forEach(el => el.textContent = L.sortAsc);
+      document.getElementById('sec1-2-title').textContent = L.sec1_2;
+      document.getElementById('sec2-title').textContent = L.sec2;
+      document.getElementById('lbl-gender').textContent = L.lblGender;
+      document.getElementById('btn-gender-male').textContent = L.male;
+      document.getElementById('btn-gender-female').textContent = L.female;
+      document.getElementById('lbl-step-dayun').textContent = L.lblStepDayun;
+      document.getElementById('lbl-step-calendar').textContent = L.lblStepCalendar;
+      document.getElementById('lbl-target-date').textContent = L.lblTargetDate;
+      document.getElementById('lbl-target-hour').textContent = L.lblTargetHour;
+      document.getElementById('btn-run-combined').textContent = L.btnRunCombined;
+      document.getElementById('btn-jump-now').textContent = L.btnJumpNow;
+      document.getElementById('sec2-1-title').textContent = L.sec2_1;
+      document.getElementById('sec2-2-title').textContent = L.sec2_2;
+      populateHourSelect();
+      updateSectExplanation();
+    }
+
+    function switchLanguage(lang) {
+      if (currentLang === lang) return;
+      currentLang = lang;
+      document.documentElement.lang = currentLang === 'zh' ? 'zh-Hant' : 'en';
+      document.getElementById('btn-lang-zh').classList.toggle('active', currentLang === 'zh');
+      document.getElementById('btn-lang-en').classList.toggle('active', lang === 'en');
+      applyStaticTranslations();
+      if (latestBasePillars) rerenderAllDynamicViews();
+    }
+
+    function rerenderAllDynamicViews() {
+      const baseMetrics = computeChartMetrics(latestBasePillars, latestDayGan, latestMonthBranch);
+      latestBaseMetrics = baseMetrics;
+      renderPillars(latestBasePillars, latestDayGan);
+      renderWuxingGuide('wuxing-guide-grid', baseMetrics.wuxingBreakdown, wuxingGuideSortMode);
+      renderEvents('events-list', baseMetrics.eventItems);
+      renderWuxingChartInstance(baseMetrics.wuxingTotals);
+      renderDayunListAndCombined(true);
+    }
+
+    function runAnalysis() {
+      updateSectExplanation();
+      const dtVal = document.getElementById('dt-input').value;
+      const sect = Number(document.getElementById('sect-select').value);
+      if (!dtVal) return;
+
+      const d = new Date(dtVal);
+      const eightChar = Solar.fromYmdHms(d.getFullYear(), d.getMonth() + 1, d.getDate(), d.getHours(), d.getMinutes(), 0).getLunar().getEightChar();
+      eightChar.setSect(sect);
+      latestEightChar = eightChar;
+
+      const pillars = [
+        { label: '年柱', gan: eightChar.getYearGan(), zhi: eightChar.getYearZhi() },
+        { label: '月柱', gan: eightChar.getMonthGan(), zhi: eightChar.getMonthZhi() },
+        { label: '日柱', gan: eightChar.getDayGan(), zhi: eightChar.getDayZhi() },
+        { label: '時柱', gan: eightChar.getTimeGan(), zhi: eightChar.getTimeZhi() }
+      ];
+      latestBasePillars = pillars;
+      latestDayGan = pillars[2].gan;
+      latestMonthBranch = pillars[1].zhi;
+
+      const baseMetrics = computeChartMetrics(pillars, latestDayGan, latestMonthBranch);
+      latestBaseMetrics = baseMetrics;
+      renderPillars(pillars, latestDayGan);
+      renderWuxingGuide('wuxing-guide-grid', baseMetrics.wuxingBreakdown, wuxingGuideSortMode);
+      renderEvents('events-list', baseMetrics.eventItems);
+      renderWuxingChartInstance(baseMetrics.wuxingTotals);
+      renderDayunListAndCombined();
+    }
+
+    window.onload = function () {
+      populateHourSelect();
+      document.getElementById('target-hour-select').value = '12';
+      document.getElementById('dt-input').addEventListener('change', updateSectExplanation);
+      runAnalysis();
+    };
+  </script>
+</body>
+</html>
